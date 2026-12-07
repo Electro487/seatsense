@@ -59,3 +59,8 @@ blender/previews/
 *.blend1
 # dated local copies of the finished model (git history is the real backup)
 blender/backups/
+
+# Claude Code working notes (local only; they still work from disk)
+CLAUDE.md
+PROGRESS.md
+.claude/
