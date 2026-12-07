@@ -53,3 +53,9 @@ results/tmp_*/
 
 # Reference photos of the college block (used to model the 3D intro; personal pictures, kept local)
 layout/
+
+# Blender preview renders (re-made by blender/build_ing_block.py)
+blender/previews/
+*.blend1
+# dated local copies of the finished model (git history is the real backup)
+blender/backups/

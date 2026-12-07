@@ -7,7 +7,7 @@
   build and start commands empty), Health Check Path `/health`, environment variable
   `DETECTOR_TOKEN` = the same value as in the local `.env`. Do not set `PORT`.
 - Every push to that branch redeploys. The website (`frontend/`, Vercel,
-  `https://fyp-demo-five.vercel.app`) also deploys on push and points at Render by default.
+  `https://seatsense-fyp.vercel.app`) also deploys on push and points at Render by default.
 - Check: `curl.exe https://fyp-demo-70f8.onrender.com/health` → `"status":"ok"`,
   `"token_configured":true`, `"rooms"` lists both rooms. Latency:
   `venv\Scripts\python.exe tools\measure_latency.py --url wss://fyp-demo-70f8.onrender.com`

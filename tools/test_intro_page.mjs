@@ -7,7 +7,7 @@
 //      --user-data-dir=%TEMP%\intro-test about:blank
 // 3. node tools\test_intro_page.mjs <folder for screenshots>
 //
-// Click positions assume a 1280x800 window and the camera room G-R2.
+// Click positions assume a 1280x800 window and the camera room G-R6.
 
 const port = 9333;
 const BASE = 'http://localhost:4173/';
@@ -32,7 +32,12 @@ const wheel = async (n, dy = 150) => {
     await sleep(40);
   }
 };
-const shot = async (name) => { const r = await send('Page.captureScreenshot'); (await import('node:fs')).writeFileSync(`${process.argv[2] || '.'}/${name}.png`, Buffer.from(r.result.data, 'base64')); };
+// Screenshots get 20 s: software WebGL (swiftshader) needs a while for the detailed model.
+const sendSlow = (method, params = {}) => Promise.race([
+  new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); }),
+  sleep(20000).then(() => ({ result: {}, timedOut: true })),
+]);
+const shot = async (name) => { const r = await sendSlow('Page.captureScreenshot'); if (!r.result?.data) { console.log(`(screenshot ${name} timed out)`); return; } (await import('node:fs')).writeFileSync(`${process.argv[2] || '.'}/${name}.png`, Buffer.from(r.result.data, 'base64')); };
 const url = () => ev('location.href');
 const stage = () => ev('document.body.dataset.stage');
 const open = async (u) => { await send('Page.navigate', { url: u }); await sleep(2500); };
