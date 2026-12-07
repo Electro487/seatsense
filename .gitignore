@@ -50,3 +50,16 @@ images/
 results/demo_*/
 results/viz_*/
 results/tmp_*/
+
+# Reference photos of the college block (used to model the 3D intro; personal pictures, kept local)
+layout/
+
+# Blender work (script, .blend files, previews, backups): local only. The website only needs
+# frontend/public/models/ing_block.glb, which stays tracked.
+blender/
+*.blend1
+
+# Claude Code working notes (local only; they still work from disk)
+CLAUDE.md
+PROGRESS.md
+.claude/
