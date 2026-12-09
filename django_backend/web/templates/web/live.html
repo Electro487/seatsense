@@ -1,17 +1,19 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Seat Sense</title>
   <meta name="description" content="Live seat occupancy for the classroom, from the camera." />
-  <link rel="stylesheet" href="./src/style.css" />
+  <meta name="seat-backend" content="{{ seat_backend }}" />
+  <link rel="icon" href="{% static 'icons/logo.svg' %}" type="image/svg+xml" />
+  <link rel="stylesheet" href="{% static 'css/style.css' %}" />
 </head>
 <body>
   <main class="page">
     <header class="top">
       <div>
-        <a class="back-link" href="./">&larr; Building view</a>
+        <a class="back-link" href="{% url 'index' %}">&larr; Building view</a>
         <h1>Seat Sense</h1>
         <p class="room" id="room-name">Classroom</p>
       </div>
@@ -45,6 +47,6 @@
       <p class="updated" id="updated">Last change: –</p>
     </footer>
   </main>
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="{% static 'js/main.js' %}"></script>
 </body>
 </html>

@@ -1,0 +1,33 @@
+{% extends "web/auth_base.html" %}
+{% block title %}Check your email{% endblock %}
+{% block page %}check-email{% endblock %}
+{% block hero %}
+<h1>Check your inbox.</h1>
+<p>Follow the link we sent to your Herald email to get back into your account.</p>
+{% endblock %}
+
+{% block content %}
+<span class="mail-ic" aria-hidden="true">
+  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0891b2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+</span>
+<header class="head">
+  <h2>Check your email</h2>
+  <p>We sent a reset link to {% if email %}{{ email }}{% else %}your college email{% endif %}. It expires in 15 minutes.</p>
+</header>
+
+{% include "accounts/_messages.html" %}
+
+<div class="btn-stack">
+  {# Herald student mail is assumed to be Microsoft 365 (Outlook on the web). #}
+  <a class="btn" href="https://outlook.office.com/mail/" target="_blank" rel="noopener">Open email app</a>
+  <a class="btn btn-outline" href="{% url 'login' %}">Back to sign in</a>
+</div>
+
+{% if email %}
+<form class="small" method="post" action="{% url 'forgot' %}">{% csrf_token %}
+  <input type="hidden" name="email" value="{{ email }}" />
+  <input type="hidden" name="again" value="1" />
+  Didn't get it? <button type="submit" data-countdown="30">Resend</button>
+</form>
+{% endif %}
+{% endblock %}

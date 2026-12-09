@@ -1,0 +1,424 @@
+/* Landing page (index.html), from the Figma file "SeatSense", landing frames 1-5 +
+   "How it works & Footer" (desktop 1440 wide). Values below are the Figma ones. */
+:root {
+  --teal: #0891b2;
+  --teal-ink: #0e7490;
+  --teal-soft: #cffafe;
+  --ink: #27272a;
+  --muted: #71717a;
+  --line: #e4e4e7;
+  --green: #22c55e;
+  --amber: #f59e0b;
+  --paper: #f8fafa;
+  --night: #141a3a;
+  --bar-h: 77px;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  background: var(--paper);
+}
+a { color: inherit; }
+img { display: block; }
+
+/* ---------- header ---------- */
+.bar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: var(--bar-h);
+  padding: 0 48px;
+  background: transparent;
+  border-bottom: 1px solid transparent;
+  transition: background 0.25s, border-color 0.25s;
+}
+.bar.scrolled { background: #fff; border-bottom-color: var(--line); }
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.6px;
+  text-decoration: none;
+}
+.brand-accent { color: var(--teal); }
+.nav { display: flex; align-items: center; gap: 28px; }
+.nav-link { font-size: 15px; line-height: 22px; font-weight: 500; text-decoration: none; }
+.nav-link:hover { color: var(--teal-ink); }
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  background: var(--teal);
+  color: #fff;
+  border: 0;
+  cursor: pointer;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.05));
+  transition: background 0.15s, transform 0.15s;
+}
+.btn:hover { background: var(--teal-ink); }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible, .nav-link:focus-visible, .dots button:focus-visible, .scroll-cue:focus-visible, .cta-more:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+}
+.btn-sm { height: 44px; padding: 0 20px; font-size: 14px; line-height: 20px; }
+.btn-lg { height: 56px; padding: 0 32px; font-size: 17px; line-height: 24px; }
+.btn-outline { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+.btn-outline:hover { background: #f4f4f5; }
+.btn-white { background: #fff; color: var(--teal-ink); }
+.btn-white:hover { background: var(--teal-soft); }
+.btn-line { background: transparent; color: #fff; border: 2px solid #fff; filter: none; }
+.btn-line:hover { background: rgba(255, 255, 255, 0.12); }
+.btn-white:focus-visible, .btn-line:focus-visible, .cta-more:focus-visible { outline-color: #fff; }
+
+/* ---------- scroll story ---------- */
+.story { position: relative; height: 560vh; }
+.sticky {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  background: linear-gradient(180deg, #cffafe 0%, var(--paper) 100%);
+}
+/* The last stage (call to action) sits on the plain page colour, as in Figma. */
+.sticky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  opacity: var(--cta, 0);
+  pointer-events: none;
+}
+
+.panel {
+  position: absolute;
+  inset: var(--bar-h) 0 0 0;
+  z-index: 2;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s, visibility 0.3s;
+}
+.panel.on { opacity: 1; visibility: visible; }
+/* Panels lie over the 3D card: only their links and text take the mouse, the rest
+   (and the empty slots) let clicks through to the building. */
+.panel { pointer-events: none; }
+.panel.on :is(a, button, h1, h2, p, .tag, .floor-pills) { pointer-events: auto; }
+.panel.on .slot, .panel.on .slot * { pointer-events: none; }
+
+h1, h2, h3, p { margin: 0; }
+.sub { color: var(--muted); font-size: 18px; line-height: 28px; }
+
+/* Frame 1: hero, everything centred */
+.panel-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 16px 48px 64px;
+  text-align: center;
+}
+.panel-hero h1 { font-size: clamp(40px, 5.5vw, 64px); line-height: 1.125; letter-spacing: -1.5px; font-weight: 700; }
+.ctas { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; padding-top: 4px; }
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 17px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.05));
+}
+.dot { width: 8px; height: 8px; border-radius: 9999px; background: var(--teal); flex: none; }
+.live-pill .dot { width: 10px; height: 10px; background: #a1a1aa; }
+.dot[data-kind="live"], .dot-green { background: var(--green); }
+.dot[data-kind="stale"] { background: var(--amber); }
+.scroll-cue {
+  position: absolute;
+  bottom: 26px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--teal-ink);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+/* Frames 2-4: text left (40 %), building right (60 %) */
+.panel-split {
+  display: grid;
+  grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
+  gap: 48px;
+  align-items: center;
+  max-width: 1152px;
+  margin: 0 auto;
+  padding: 24px 48px 48px;
+}
+.split-text { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+.split-text h2 { font-size: clamp(32px, 3.4vw, 48px); line-height: 1.167; letter-spacing: -0.75px; font-weight: 700; }
+.tag {
+  display: inline-block;
+  padding: 5px 15px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  color: var(--teal-ink);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.split-media { display: flex; align-items: center; justify-content: center; gap: 20px; }
+.floor-pills {
+  list-style: none;
+  margin: 0;
+  padding: 8px 0;
+  height: 260px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.floor-pills li, .chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 17px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 9999px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.05));
+}
+
+/* Slots: empty boxes the 3D card is moved onto (see intro.js). */
+.slot { position: relative; flex: none; }
+.slot-hero { height: clamp(230px, 100svh - 500px, 430px); aspect-ratio: 1.7; max-width: 86vw; }
+.slot-floors { width: min(520px, 36vw); aspect-ratio: 500 / 400; }
+.slot-wide { width: min(620px, 44vw); aspect-ratio: 620 / 400; }
+.slot-thumb { width: 160px; height: 96px; }
+.chip {
+  position: absolute;
+  top: 48px;
+  right: 56px;
+  padding: 7px 15px 7px 11px;
+  border-color: var(--teal);
+  font-weight: 600;
+  filter: none;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+}
+.chip .dot { width: 10px; height: 10px; margin: 0 4px; background: #a1a1aa; }
+.chip-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: var(--teal);
+}
+
+/* The 3D building: a transparent canvas over the whole viewport, under the text. No
+   frame (the dark card in the Figma file was only there for the screenshot). In the call
+   to action it sits above the teal band and lets clicks through to the thumbnail slot. */
+#stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+}
+body[data-stage="cta"] #stage { z-index: 3; pointer-events: none; }
+.panel.on .slot-thumb { pointer-events: auto; cursor: pointer; }
+
+/* Frame 5: teal call-to-action band */
+.panel-cta { display: flex; align-items: center; justify-content: center; padding: 24px 48px 48px; }
+.cta-band {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  max-width: 1024px;
+  padding: 64px 48px;
+  border-radius: 16px;
+  background: var(--teal);
+  box-shadow: 0 12px 36px -8px rgba(8, 145, 178, 0.28);
+  color: #fff;
+  text-align: center;
+}
+.cta-band h2 { font-size: clamp(32px, 3.4vw, 48px); line-height: 1.167; letter-spacing: -0.75px; font-weight: 700; }
+.cta-band .ctas { padding-top: 8px; }
+.cta-more { color: rgba(255, 255, 255, 0.9); font-size: 16px; line-height: 24px; text-decoration: none; padding-top: 4px; }
+.cta-more:hover { text-decoration: underline; }
+
+/* Progress dots on the right */
+.dots {
+  position: absolute;
+  right: 28px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.dots button {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--line);
+  cursor: pointer;
+  transition: background 0.2s, box-shadow 0.2s, width 0.2s, height 0.2s;
+}
+.dots button.on { width: 12px; height: 12px; background: var(--teal); box-shadow: 0 0 0 4px rgba(8, 145, 178, 0.2); }
+
+/* ---------- how it works ---------- */
+.how {
+  max-width: 1152px;
+  margin: 0 auto;
+  padding: 160px 48px;
+  text-align: center;
+}
+.how h2 { font-size: 40px; line-height: 48px; letter-spacing: -0.5px; font-weight: 700; margin-bottom: 12px; }
+.steps { display: flex; gap: 24px; margin-top: 48px; text-align: left; }
+.step {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 33px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 4px 24px -4px rgba(39, 39, 42, 0.06), 0 1px 3px rgba(39, 39, 42, 0.04);
+}
+.step-top { display: flex; justify-content: space-between; align-items: center; }
+.step-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 9999px;
+  background: var(--teal-soft);
+}
+.step-n, .step h3 { font-size: 24px; line-height: 32px; letter-spacing: -0.25px; font-weight: 700; }
+.step-n { color: var(--teal); }
+.step h3 { margin-bottom: -12px; }
+.step p { color: var(--muted); font-size: 16px; line-height: 24px; }
+
+/* ---------- footer ---------- */
+.foot { background: #fff; border-top: 1px solid var(--line); padding: 33px 48px 32px; }
+.foot-in {
+  max-width: 1152px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.foot-brand { display: flex; align-items: center; gap: 12px; font-size: 15px; line-height: 22px; font-weight: 500; }
+.foot-links { display: flex; gap: 24px; }
+.foot-links a { font-size: 14px; line-height: 20px; text-decoration: none; }
+.foot-links a:hover { color: var(--teal-ink); }
+.foot-note { color: var(--muted); font-size: 14px; line-height: 20px; }
+
+/* ---------- toast (unused since the auth pages exist; kept for later notes) ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 30;
+  max-width: calc(100vw - 32px);
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 14px;
+  line-height: 20px;
+  box-shadow: 0 12px 36px -8px rgba(39, 39, 42, 0.4);
+}
+
+.nojs { position: fixed; inset: 40% 16px auto; text-align: center; z-index: 40; }
+.nojs a { color: var(--teal); }
+
+/* ---------- smaller screens: text above, building below ---------- */
+@media (max-width: 900px) {
+  :root { --bar-h: 64px; }
+  .bar { padding: 0 20px; }
+  .brand { font-size: 20px; gap: 8px; }
+  .brand img { width: 32px; height: 32px; }
+  .nav { gap: 16px; }
+  .panel-split {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
+    align-content: center;
+    gap: 28px;
+    padding: 16px 24px 32px;
+  }
+  .split-text { gap: 12px; }
+  .split-text h2 { font-size: clamp(26px, 7vw, 36px); }
+  .sub { font-size: 16px; line-height: 24px; }
+  .slot-floors { width: min(60vw, 340px); }
+  .slot-wide { width: min(86vw, 460px); }
+  .floor-pills { height: auto; gap: 10px; padding: 0; }
+  .floor-pills li { padding: 6px 12px; font-size: 13px; }
+  .chip { top: 12px; right: 12px; }
+  .panel-hero { padding: 12px 20px 56px; gap: 16px; }
+  .slot-hero { height: clamp(200px, 100svh - 470px, 340px); }
+  .btn-lg { height: 48px; padding: 0 22px; font-size: 16px; }
+  .panel-cta { padding: 16px; }
+  .cta-band { padding: 40px 20px; }
+  .dots { right: 10px; }
+  .how { padding: 96px 20px; }
+  .steps { flex-direction: column; }
+  .foot { padding: 28px 20px; }
+}
+@media (max-width: 520px) {
+  .nav-link#skip { display: none; }
+  .dots { display: none; }
+  .floor-pills li { font-size: 12px; }
+  .split-media { gap: 10px; }
+  .slot-floors { width: 58vw; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel, .bar, .dots button { transition: none; }
+}
+
+/* header: "Sign out" is a form button (Django) */
+.nav-form { margin: 0; }
+button.btn { font-family: inherit; }

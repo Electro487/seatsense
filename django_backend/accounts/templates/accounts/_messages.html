@@ -1,0 +1,12 @@
+{% comment %}Green / red banners from django.contrib.messages. With unverified_email set, a red banner
+also offers "Send a new link".{% endcomment %}{% for m in messages %}
+<div class="banner banner-{{ m.tags }}" role="{% if m.tags == 'bad' %}alert{% else %}status{% endif %}">
+  <span class="grow">{{ m }}</span>
+  {% if unverified_email and m.tags == 'bad' %}
+  <form method="post" action="{% url 'resend_verification' %}">{% csrf_token %}
+    <input type="hidden" name="email" value="{{ unverified_email }}" />
+    <button class="banner-link" type="submit">Send a new link</button>
+  </form>
+  {% endif %}
+</div>
+{% endfor %}

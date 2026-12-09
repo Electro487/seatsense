@@ -1,0 +1,31 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}SeatSense{% endblock %} · SeatSense</title>
+  <meta name="seat-backend" content="{{ seat_backend }}" />
+  {% block head %}{% endblock %}
+  <link rel="icon" href="{% static 'icons/logo.svg' %}" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="{% static 'css/auth.css' %}" />
+</head>
+<body data-page="{% block page %}{% endblock %}">
+  <div class="auth">
+    <aside class="aside">
+      <a class="brand" href="{% url 'index' %}"><img src="{% static 'icons/auth-logo.svg' %}" width="48" height="48" alt="" /><span>Seat<span class="brand-accent">Sense</span></span>{% block brand_extra %}{% endblock %}</a>
+      <div class="hero">{% block hero %}{% endblock %}</div>
+      {% block aside_extra %}{% endblock %}
+    </aside>
+
+    <main class="main">
+      <div class="form-col {% block col_class %}{% endblock %}">
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+  <script type="module" src="{% static 'js/auth.js' %}"></script>
+</body>
+</html>

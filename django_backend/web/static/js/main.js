@@ -1,24 +1,7 @@
 // Seat Sense: live seat map. Speaks protocol v1 (see PROTOCOL.md in the repo root).
-//
-// Backend address, first match wins:
-//   1. ?backend=https://host        in the page URL (handy for testing)
-//   2. VITE_BACKEND_URL             set at build time (e.g. in Vercel's settings)
-//   3. http://localhost:8000        when the page itself runs on localhost
-//   4. the Render backend
+// Backend address: see src/backend.js.
 
-const RENDER_BACKEND = 'https://fyp-demo-70f8.onrender.com';
-
-function backendBase() {
-  const fromQuery = new URLSearchParams(location.search).get('backend');
-  if (fromQuery) return fromQuery.replace(/\/+$/, '');
-  const fromEnv = import.meta.env?.VITE_BACKEND_URL;
-  if (fromEnv) return fromEnv.replace(/\/+$/, '');
-  if (['localhost', '127.0.0.1'].includes(location.hostname)) return 'http://localhost:8000';
-  return RENDER_BACKEND;
-}
-
-const HTTP = backendBase();
-const WS = HTTP.replace(/^http/, 'ws') + '/ws/seats';
+import { HTTP, WS } from './backend.js';
 
 const STATE_NAME = { 0: 'Free', 1: 'Occupied', 2: 'Bag, nobody sitting' };
 const DETECTOR_TEXT = {

@@ -1,0 +1,23 @@
+{% load static %}{% comment %}
+One labelled input. Pass: field, label, and optionally type, autocomplete, placeholder,
+eye (show/hide button), meter (strength bars), forgot (a "Forgot password?" link by the label).
+{% endcomment %}<div class="field{% if field.errors or both_bad %} bad{% endif %}" data-field="{{ field.html_name }}">
+  {% if forgot %}
+  <div class="label-row">
+    <label class="label" for="{{ field.id_for_label }}">{{ label }}</label>
+    <a href="{% url 'forgot' %}">Forgot password?</a>
+  </div>
+  {% else %}
+  <label class="label" for="{{ field.id_for_label }}">{{ label }}</label>
+  {% endif %}
+  <div class="input-wrap">
+    <input class="input{% if eye %} has-eye{% endif %}" id="{{ field.id_for_label }}" name="{{ field.html_name }}"
+           type="{{ type|default:'text' }}"{% if type != 'password' %} value="{{ field.value|default_if_none:'' }}"{% endif %}
+           {% if autocomplete %} autocomplete="{{ autocomplete }}"{% endif %}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}
+           {% if field.errors %} aria-invalid="true" aria-describedby="{{ field.id_for_label }}-err"{% endif %}
+           {% if autocapitalize %} autocapitalize="{{ autocapitalize }}" spellcheck="false"{% endif %} />
+    {% if eye %}<button class="eye" type="button" aria-label="Show password" aria-pressed="false"><img src="{% static 'icons/eye.svg' %}" width="22" height="22" alt="" /></button>{% endif %}
+  </div>
+  {% if meter %}<div class="meter" data-level="0" aria-live="polite"><div class="bars"><i></i><i></i><i></i></div><span> </span></div>{% endif %}
+  {% if field.errors %}<p class="err" id="{{ field.id_for_label }}-err">{{ field.errors.0 }}</p>{% endif %}
+</div>

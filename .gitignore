@@ -3,10 +3,6 @@ venv/
 .venv/
 env/
 
-# Node dependencies & build outputs
-frontend/node_modules/
-frontend/dist/
-
 # Python bytecode & cache
 __pycache__/
 *.pyc
@@ -55,7 +51,7 @@ results/tmp_*/
 layout/
 
 # Blender work (script, .blend files, previews, backups): local only. The website only needs
-# frontend/public/models/ing_block.glb, which stays tracked.
+# django_backend/web/static/models/ing_block.glb, which stays tracked.
 blender/
 *.blend1
 
@@ -63,3 +59,9 @@ blender/
 CLAUDE.md
 PROGRESS.md
 .claude/
+
+# Django site: secrets, local SQLite try-out database, collected static files, Python cache
+django_backend/.env
+media/
+django_backend/*.sqlite3
+django_backend/staticfiles/

@@ -1,4 +1,11 @@
-// Scroll intro (index.html). The plan behind it is in PROGRESS.md, section "Website plan".
+// Landing page (index.html). The plan behind it is in PROGRESS.md, section "Website plan";
+// the look comes from the Figma file "SeatSense" (landing frames 1-5, How it works, footer).
+//
+// Page layout: a tall .story section with a sticky viewport. Scrolling through .story
+// drives the 3D building (p below) and switches the text panels (hero, floors, ground,
+// room, cta: each .panel has a data-from). The building is drawn straight on the page's
+// gradient (no frame) and glides onto the empty .slot of the current panel. After the
+// story: "How it works" + footer.
 //
 // The college block (ING block) is a Blender model: public/models/ing_block.glb, built by
 // blender/build_ing_block.py (built from the user's photos of the real building; how to
@@ -9,30 +16,34 @@
 // If the model cannot be loaded the page still works, without the 3D view.
 //
 // Scroll story (p = scroll progress 0..1):
-//   0    - 0.42  floor slices + roof come together while the building turns
-//   0.45 - 0.62  the camera floor (ground floor) is picked: the floors above go see-through
+//   0    - 0.34  floor slices + roof apart, the building turns (hero, "three floors")
+//   0.34 - 0.5   the floors come together
+//   0.5  - 0.62  the camera floor (ground floor) is picked: the floors above lift + fade
 //   0.62 - 0.80  the camera room lights up, the camera moves above it (outside view)
-//   0.88 - 1     "Open the room" button; keep scrolling to the very end -> opens it too
-// "Open the room" goes to NEXT_PAGE. Today that is the live 2D seat map (live.html);
+//   0.88 - 1     call to action: the building shrinks into the teal band's thumbnail
+// "Open the room" goes to NEXT_PAGE. Today that is the live 2D seat map (/live/);
 // later it will be the inside 3D view of the room with live seat colours (+ login first).
+// Log in / Sign up links and the signed-in header are plain Django template code (index.html).
 //
-// Test hook: ?p=0.8 fixes the scroll progress (no auto-open then).
+// Test hook: ?p=0.8 fixes the scroll progress.
 // ?backend=... is passed on to the next page.
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { WS } from './backend.js';
 
 const FLOORS = 3;          // ground, 1st, 2nd (the roof band is one more piece on top)
 const REAL_FLOOR = 0;      // the camera is on the ground floor
 const REAL_ROOM = 'G-R6';  // which room has the camera: ground floor, back row, by the steel stair
-const NEXT_PAGE = 'live.html';
+const NEXT_PAGE = document.body.dataset.next || '/live/';
 const H = 3.6;             // floor-to-floor height (m)
 const SLAB = 0.3;          // slab thickness
 const GAP = 6.0;           // extra space between pieces when pulled apart
 const BASE_ROT = -0.62;    // final turn: inner corner of the L towards the viewer (like the photos)
 const ROOM_ROT = -0.3;     // turn while looking at the room (main facade more frontal)
 
-const MODEL_URL = `${import.meta.env.BASE_URL}models/ing_block.glb`;
+// Django puts the address of the .glb in <body data-model>.
+const MODEL_URL = document.body.dataset.model;
 
 // Footprint in metres (same numbers as the Blender script; the model carries its own copy).
 // x to the right, z towards the viewer, inner corner of the L at (0,0).
@@ -73,9 +84,8 @@ function nextHref() {
   return NEXT_PAGE + (b ? '?backend=' + encodeURIComponent(b) : '');
 }
 const $ = (id) => document.getElementById(id);
-$('skip').href = nextHref();
-$('open-room').href = nextHref();
-$('room-label').textContent = `Room ${REAL_ROOM}`;
+for (const id of ['skip', 'open-map', 'open-room', 'foot-live']) $(id).href = nextHref();
+$('room-tag').textContent = `Room ${REAL_ROOM}`;
 let leaving = false;
 function goNext() {
   if (leaving) return;
@@ -84,11 +94,15 @@ function goNext() {
 }
 
 // ---------- renderer (the page still works without WebGL) ----------
+// The canvas covers the whole sticky viewport (no frame around the building); the
+// building is aimed at the current panel's .slot with camera.setViewOffset (see applyView).
 const canvas = $('stage');
 let renderer = null;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 } catch (err) {
   console.warn('No WebGL, 3D view off:', err);
   canvas.hidden = true;
@@ -96,25 +110,37 @@ try {
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 800);
-scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x1a2040, 1.3));
-const sun = new THREE.DirectionalLight(0xffffff, 2.0);
-sun.position.set(30, 50, 40);
+// Lit for the light page background: soft sky light, one warm sun with soft shadows
+// (floors shade each other, the building shades the ground) and a cool fill from behind.
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9db4c8, 1.05));
+const sun = new THREE.DirectionalLight(0xfff4e5, 2.6);
+sun.position.set(-34, 62, 44);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -48;
+sun.shadow.camera.right = 48;
+sun.shadow.camera.top = 48;
+sun.shadow.camera.bottom = -48;
+sun.shadow.camera.near = 10;
+sun.shadow.camera.far = 220;
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.06;
+sun.shadow.radius = 3;
 scene.add(sun);
-const fill = new THREE.DirectionalLight(0x9fb4ff, 0.5);
-fill.position.set(-40, 20, -10);
+const fill = new THREE.DirectionalLight(0xbcd6ff, 0.7);
+fill.position.set(40, 20, -30);
 scene.add(fill);
 
 const building = new THREE.Group();
 scene.add(building);
 
-// Soft round "ground" under the building.
+// An invisible ground that only shows the building's shadow (soft, on the page colour).
 {
-  const g = new THREE.Mesh(
-    new THREE.CircleGeometry(34, 72),
-    new THREE.MeshBasicMaterial({ color: 0x1b2448, transparent: true, opacity: 0.55 }),
-  );
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), new THREE.ShadowMaterial({ color: 0x0b3b4d, opacity: 0.2 }));
   g.rotation.x = -Math.PI / 2;
-  g.position.y = -0.03;
+  g.position.y = -0.05;
+  g.receiveShadow = true;
+  g.userData.ground = true;
   building.add(g);
 }
 
@@ -176,16 +202,20 @@ function makePiece(node, i, footprint) {
   const inner = new THREE.Group();
   node.position.set(0, 0, 0);       // the height comes from piece.g
   const rooms = [];
+  const meshes = [];
   node.traverse((o) => {
     if (!o.isMesh) return;
     o.material = get(o.material.name);
+    o.castShadow = true;
+    o.receiveShadow = true;
+    meshes.push(o);
     if (o.name.startsWith('room_')) {
       const { x0, z0, x1, z1 } = o.userData;
       rooms.push({ id: o.name.slice(5), x0, z0, x1, z1 });
     }
   });
   inner.add(node);
-  const piece = { inner, mats, real: i === REAL_FLOOR, M: { glass: get('glass') }, rooms };
+  const piece = { inner, mats, meshes, real: i === REAL_FLOOR, M: { glass: get('glass') }, rooms };
   if (i < FLOORS) {
     const edgeM = new THREE.LineBasicMaterial({ color: COLORS.edge, transparent: true, opacity: 0.35 });
     edgeM.userData.base = 0.35;
@@ -276,6 +306,7 @@ function setPieceOpacity(f, o, so = 1) {
   f.opacity = o;
   f.shellOpacity = so;
   f.g.visible = o > 0.01;
+  for (const m of f.meshes) m.castShadow = o > 0.95;
   for (const m of f.mats) {
     if (m === f.edgeM) continue;
     const k = o * (m.userData.shell ? so : 1);
@@ -290,18 +321,25 @@ let pTarget = 0;   // scroll progress 0..1
 let p = 0;         // smoothed progress
 let roomSel = 0;   // how far the camera room is highlighted (for clicks)
 
+// p runs 0..1 while the sticky viewport is pinned inside .story.
+const story = $('story');
+function storyRange() { return Math.max(1, story.offsetHeight - innerHeight); }
 function readScroll() {
+  $('bar').classList.toggle('scrolled', scrollY > 24);
   if (forcedP !== null) { pTarget = forcedP; return; }
-  const max = document.documentElement.scrollHeight - innerHeight;
-  pTarget = max > 0 ? clamp(scrollY / max, 0, 1) : 0;
+  pTarget = clamp((scrollY - story.offsetTop) / storyRange(), 0, 1);
 }
 addEventListener('scroll', readScroll, { passive: true });
 
 const tmp = new THREE.Vector3();
 function updateScene() {
-  const e = ease(seg(p, 0.03, 0.42));          // assemble
-  const fs = ease(seg(p, 0.45, 0.62));         // pick the floor
+  // Hero + "three floors" panels: the floors stay apart (labelled next to the card) and
+  // the building turns; they come together on the way to the ground floor panel.
+  const turn = ease(seg(p, 0, 0.5));           // turn into the final view
+  const e = ease(seg(p, 0.34, 0.5));           // assemble
+  const fs = ease(seg(p, 0.5, 0.62));          // pick the floor
   const rs = ease(seg(p, 0.62, 0.8));          // light the room
+  const cs = ease(seg(p, 0.86, 0.94));         // call to action: whole building again (thumbnail)
   roomSel = rs;
 
   pieces.forEach((f, i) => {
@@ -310,15 +348,15 @@ function updateScene() {
     // half see-through floors over the room looked messy and got in the camera's way
     // one after the other, from the top: roof first, then 2nd floor, then 1st floor
     const up = FLOORS - i;
-    const fi = f.real ? 0 : ease(seg(p, 0.45 + 0.025 * up, 0.55 + 0.03 * up));
+    const fi = f.real ? 0 : ease(seg(p, 0.5 + 0.02 * up, 0.56 + 0.02 * up)) * (1 - cs);
     const lift = (i - REAL_FLOOR) * 5 * fi;
     f.g.position.set((i - MID) * 3 * spread, i * H + i * GAP * spread + lift, 0);
     f.g.rotation.y = (i - MID) * 0.45 * spread;
-    if (f.real) setPieceOpacity(f, 1, 1 - 0.7 * rs);
+    if (f.real) setPieceOpacity(f, 1, 1 - 0.7 * rs * (1 - cs));
     else setPieceOpacity(f, 1 - fi);
     if (f.edgeM) f.edgeM.opacity = f.edgeM.userData.base * f.opacity;
   });
-  building.rotation.y = lerp(BASE_ROT + (1 - e) * Math.PI * 1.25, ROOM_ROT, rs);
+  building.rotation.y = lerp(lerp(BASE_ROT + (1 - turn) * Math.PI * 1.25, ROOM_ROT, rs), BASE_ROT, cs);
 
   // Camera floor: teal outline once picked. Camera room: glow, frame, light.
   R.edgeM.color.copy(edgeBase).lerp(edgeLit, fs);
@@ -331,9 +369,12 @@ function updateScene() {
   // Camera: whole building -> ground floor -> above the camera room's front.
   const aspectK = Math.max(1, 1.45 / camera.aspect);
   const ty = lerp((FLOORS * (H + GAP) + 1) / 2, (FLOORS * H + 1) / 2, e);
-  const dist = lerp(100, 62, e) * aspectK;
+  const heroK = lerp(1.14, 1, seg(p, 0.04, 0.2));   // a bit smaller in the hero: pill above, headline below
+  const dist = lerp(56, 46, e) * aspectK * heroK;   // the building may reach past its slot (no frame)
   const target = new THREE.Vector3(0, ty - dist * 0.05, 0);
   const pos = new THREE.Vector3(0, ty + dist * 0.3, dist);
+  const wholeT = target.clone();                 // whole assembled building (for the thumbnail)
+  const wholeP = pos.clone();
 
   // Ground floor: the whole floor fits the screen (portrait phones too), seen from the
   // front and above.
@@ -349,68 +390,140 @@ function updateScene() {
   const rView = new THREE.Vector3(0, 1.05, 1).applyAxisAngle(UP, building.rotation.y).normalize();
   target.lerp(tmp, rs);
   pos.lerp(tmp.clone().addScaledVector(rView, fitDist(ROOM_RADIUS)), rs);
+  target.lerp(wholeT, cs);
+  pos.lerp(wholeP, cs);
 
   camera.position.copy(pos);
   camera.lookAt(target);
-  // Once the floor is picked, shift the picture up a bit so the captions at the bottom
-  // do not cover the building.
-  const w = innerWidth, h = innerHeight;
-  camera.setViewOffset(w, h, 0, h * 0.12 * fs, w, h);
 }
 
 // Distance at which a sphere of radius r fills the smaller of the two view angles
 // (height on a laptop, width on a phone held upright).
 const UP = new THREE.Vector3(0, 1, 0);
-const ROOM_RADIUS = 14;    // the camera room plus about one room on each side
+const ROOM_RADIUS = 20;    // the camera room plus about one room on each side (+ a margin: no frame)
 let floorRadius = 19;      // set from the model's footprint once it is loaded
 function fitDist(r) {
   const v = THREE.MathUtils.degToRad(camera.fov) / 2;
   const half = Math.min(v, Math.atan(Math.tan(v) * camera.aspect));
-  return (r / Math.sin(half)) * 1.05;
+  return (r / Math.sin(half)) * 0.9;
 }
 
-// Auto-open: reaching the very end by scrolling opens the room after a short hold.
-// Only "armed" after the user has been above the end in this visit, so coming back
-// with the browser's Back button (scroll restored to the end) does not bounce away.
-const HOLD_MS = 900;
-let armed = false;
-let holdStart = null;
-function updateAutoOpen(now) {
-  if (forcedP !== null || leaving) return;
-  if (pTarget < 0.95) armed = true;
-  const atEnd = armed && pTarget >= 0.985;
-  if (!atEnd) holdStart = null;
-  else if (holdStart === null) holdStart = now;
-  const k = holdStart === null ? 0 : clamp((now - holdStart) / HOLD_MS, 0, 1);
-  $('hold-bar').style.transform = `scaleX(${k})`;
-  if (k >= 1) goNext();
+// ---------- stages: which text panel is shown, where the 3D card sits ----------
+const sticky = $('sticky');
+const panels = [...document.querySelectorAll('.panel')];
+const dots = [...document.querySelectorAll('.dots button')];
+// Where each stage is "in the middle" (for the dots, the scroll cue, clicks).
+const STAGE_P = { hero: 0, floors: 0.32, ground: 0.56, room: 0.78, cta: 0.95 };
+let stageName = '';
+
+function stageAt(q) {
+  let cur = panels[0];
+  for (const el of panels) if (q >= Number(el.dataset.from)) cur = el;
+  return cur;
 }
+
+// The building is framed as if the canvas were just the current panel's .slot (an empty
+// box in the layout); it glides from slot to slot (view -> viewTarget in frame()).
+const view = { x: 0, y: 0, w: 1, h: 1 };
+const viewTarget = { ...view };
+function placeCard(animate = true) {
+  const panel = panels.find((el) => el.dataset.stage === stageName);
+  const slot = panel?.querySelector('.slot');
+  if (!slot) return;
+  const s = slot.getBoundingClientRect();
+  const o = sticky.getBoundingClientRect();
+  Object.assign(viewTarget, { x: s.left - o.left, y: s.top - o.top, w: Math.max(1, s.width), h: Math.max(1, s.height) });
+  if (!animate) Object.assign(view, viewTarget);
+}
+function applyView() {
+  camera.aspect = view.w / view.h;     // fitDist() frames the building for the slot's shape
+  camera.setViewOffset(view.w, view.h, -view.x, -view.y, sticky.clientWidth, sticky.clientHeight);
+}
+
+function updateOverlay() {
+  const cur = stageAt(p);
+  const name = cur.dataset.stage;
+  if (name !== stageName) {
+    const first = stageName === '';
+    stageName = name;
+    for (const el of panels) el.classList.toggle('on', el === cur);
+    dots.forEach((d) => d.classList.toggle('on', d.dataset.goto === name));
+    document.body.dataset.stage = name;
+    placeCard(!first && !reduceMotion);
+  }
+  // The gradient gives way to the plain page colour for the call to action.
+  sticky.style.setProperty('--cta', seg(p, 0.86, 0.9).toFixed(3));
+}
+
+function scrollToP(target) {
+  const top = story.offsetTop + storyRange() * target;
+  scrollTo({ top, behavior: reduceMotion ? 'auto' : 'smooth' });
+}
+document.querySelectorAll('[data-goto]').forEach((el) => el.addEventListener('click', (ev) => {
+  ev.preventDefault();
+  scrollToP(STAGE_P[el.dataset.goto] ?? 0);
+}));
 
 // Back button: browsers may restore this page from their back/forward cache with all
-// JS state kept (leaving = true would block every way forward). Start fresh, not armed.
+// JS state kept (leaving = true would block every way forward).
 addEventListener('pageshow', (ev) => {
   if (!ev.persisted) return;
   leaving = false;
-  armed = false;
-  holdStart = null;
   readScroll();
 });
 
-function updateOverlay() {
-  document.querySelectorAll('.cap').forEach((el) => {
-    const from = Number(el.dataset.from);
-    const to = Number(el.dataset.to);
-    const fadeIn = from <= 0 ? 1 : seg(p, from, from + 0.04);
-    const fadeOut = to >= 1 ? 1 : 1 - seg(p, to - 0.04, to);
-    const o = Math.min(fadeIn, fadeOut);
-    el.style.opacity = o.toFixed(3);
-    el.classList.toggle('on', o > 0.5);
-  });
-  document.body.dataset.stage = p < 0.45 ? 'assembling' : p < 0.62 ? 'floor'
-    : p < 0.88 ? 'room' : 'ready';
+// ---------- live free-seat count (same WebSocket as the live map, PROTOCOL.md) ----------
+// Also wakes the sleeping Render server before anyone opens the room.
+const live = { seats: {}, updated: null, detector: 'offline', connected: false, seq: null };
+function showLive() {
+  const ids = Object.keys(live.seats);
+  const free = ids.filter((id) => live.seats[id] === 0).length;
+  const known = live.connected && live.updated !== null && ids.length > 0;
+  const isLive = known && live.detector === 'live';
+  const kind = isLive ? 'live' : known ? 'stale' : '';
+  let text, chip;
+  if (!live.connected) { text = 'Connecting to the live map…'; chip = 'Waiting for the camera…'; }
+  else if (!known) { text = 'Live map ready, camera not started'; chip = 'Camera not started'; }
+  else if (isLive) { text = `Live now: ${free} of ${ids.length} seats free`; chip = `${free} of ${ids.length} seats free`; }
+  else { text = `Last seen: ${free} of ${ids.length} seats free`; chip = `Last seen: ${free} of ${ids.length} free`; }
+  $('live-text').textContent = text;
+  $('room-chip').textContent = chip;
+  for (const id of ['live-dot', 'room-dot']) {
+    if (kind) $(id).dataset.kind = kind; else delete $(id).dataset.kind;
+  }
 }
+let liveRetry = 1000;
+function connectLive() {
+  let ws;
+  try { ws = new WebSocket(WS); } catch { return; }
+  ws.onopen = () => { liveRetry = 1000; };
+  ws.onmessage = (ev) => {
+    let m;
+    try { m = JSON.parse(ev.data); } catch { return; }
+    if (m.type === 'snapshot') {
+      Object.assign(live, { seats: { ...m.seats }, updated: m.updated ?? null, detector: m.detector || 'offline', connected: true, seq: m.seq });
+    } else if (m.type === 'delta') {
+      if (live.seq === null || m.seq !== live.seq + 1) { ws.close(); return; }   // missed one: resync
+      live.seq = m.seq;
+      Object.assign(live.seats, m.changes);
+      live.updated = m.ts ?? Date.now();
+    } else if (m.type === 'status') {
+      live.detector = m.detector || live.detector;
+    } else return;
+    showLive();
+  };
+  ws.onclose = () => {
+    live.connected = false;
+    live.seq = null;
+    showLive();
+    setTimeout(connectLive, liveRetry);
+    liveRetry = Math.min(liveRetry * 2, 15000);
+  };
+}
+showLive();
+connectLive();
 
-// ---------- clicks ----------
+// ---------- clicks on the building ----------
 const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 function aim(ev) {
@@ -426,35 +539,33 @@ function hitsRoom(ev) {
 function hitsBuilding(ev) {
   if (!renderer || !R) return false;
   aim(ev);
-  // Outlines count too (a click in the gap between floating floors); the ground does not.
-  return ray.intersectObject(building, true).some((h) => h.object.geometry.type !== 'CircleGeometry');
-}
-function scrollToP(target) {
-  const max = document.documentElement.scrollHeight - innerHeight;
-  scrollTo({ top: max * target, behavior: reduceMotion ? 'auto' : 'smooth' });
+  // Outlines count too (a click in the gap between floating floors).
+  return ray.intersectObject(building, true).some((h) => !h.object.userData.ground);
 }
 
+// In the call to action the small building sits on the teal band; the canvas lets
+// clicks through there, the thumbnail's slot takes them.
+document.querySelector('.slot-thumb').addEventListener('click', goNext);
 canvas.addEventListener('click', (ev) => {
   if (roomSel > 0.5 && hitsRoom(ev)) { goNext(); return; }
-  // Clicking the building before the room is lit: jump to the lit room (not the very
-  // end, so it does not auto-open).
-  if (roomSel <= 0.5 && forcedP === null && hitsBuilding(ev)) scrollToP(0.9);
+  // Clicking the building before the room is lit: jump to the lit room.
+  if (roomSel <= 0.5 && forcedP === null && hitsBuilding(ev)) scrollToP(STAGE_P.room);
 });
 canvas.addEventListener('pointermove', (ev) => {
   if (ev.pointerType !== 'mouse') return;
-  canvas.style.cursor = roomSel > 0.5 && hitsRoom(ev) ? 'pointer' : '';
+  canvas.style.cursor = (roomSel > 0.5 ? hitsRoom(ev) : hitsBuilding(ev)) ? 'pointer' : '';
 });
 
 // ---------- loop ----------
 let lastKey = '';
-function resize() {
+// The canvas is as big as the sticky viewport.
+function resizeRenderer() {
   if (!renderer) return;
-  renderer.setSize(innerWidth, innerHeight, false);
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
+  renderer.setSize(Math.max(1, sticky.clientWidth), Math.max(1, sticky.clientHeight), false);
   lastKey = '';
 }
-addEventListener('resize', resize);
+new ResizeObserver(() => { resizeRenderer(); placeCard(false); }).observe(sticky);
+addEventListener('resize', () => { placeCard(false); readScroll(); });
 
 let lastT = performance.now();
 function frame(t) {
@@ -465,11 +576,17 @@ function frame(t) {
   if (Math.abs(pTarget - p) < 1e-4) p = pTarget;
 
   updateOverlay();
-  updateAutoOpen(t);
+  // glide the building's frame towards the current slot
+  const kv = reduceMotion ? 1 : 1 - Math.exp(-dt * 8);
+  for (const f of ['x', 'y', 'w', 'h']) {
+    view[f] += (viewTarget[f] - view[f]) * kv;
+    if (Math.abs(viewTarget[f] - view[f]) < 0.3) view[f] = viewTarget[f];
+  }
   if (renderer && R) {      // R is set once the model has loaded
-    const key = p.toFixed(4);
+    const key = `${p.toFixed(4)} ${view.x.toFixed(1)} ${view.y.toFixed(1)} ${view.w.toFixed(1)} ${view.h.toFixed(1)} ${lastKey === '' ? 'x' : ''}`;
     if (key !== lastKey) {   // draw only when something moved
       lastKey = key;
+      applyView();
       updateScene();
       renderer.render(scene, camera);
     }
@@ -479,5 +596,8 @@ function frame(t) {
 
 readScroll();
 p = pTarget;
-resize();
+resizeRenderer();
+updateOverlay();
+// Fonts change the text size and so the slots' places: place the card again then.
+document.fonts?.ready.then(() => placeCard(false));
 requestAnimationFrame(frame);

@@ -1,0 +1,172 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SeatSense</title>
+  <meta name="description" content="Live seat occupancy for the classroom, from the camera." />
+  <link rel="icon" href="{% static 'icons/logo.svg' %}" type="image/svg+xml" />
+  <meta name="seat-backend" content="{{ seat_backend }}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="{% static 'css/intro.css' %}" />
+  <!-- three.js is a plain file in static/vendor (no Node, no build step); the import map lets
+       intro.js write "from 'three'". -->
+  <script type="importmap">
+  {"imports": {
+    "three": "{% static 'vendor/three/three.module.min.js' %}",
+    "three/addons/": "{% static 'vendor/three/addons/' %}"
+  }}
+  </script>
+</head>
+<body data-stage="hero" data-model="{% static 'models/ing_block.glb' %}" data-next="{% url 'live' %}">
+  <header class="bar" id="bar">
+    <a class="brand" href="{% url 'index' %}">
+      <img src="{% static 'icons/logo.svg' %}" width="40" height="40" alt="" />
+      <span>Seat<span class="brand-accent">Sense</span></span>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a class="nav-link" id="skip" href="{% url 'live' %}">Live map</a>
+      {% if user.is_authenticated %}
+      <a class="nav-link" href="{% if user.is_staff %}{% url 'console' %}{% else %}{% url 'live' %}{% endif %}">Hi, {{ user.full_name|default:user.username|truncatechars:20 }}</a>
+      <form class="nav-form" method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-sm" type="submit">Sign out</button></form>
+      {% else %}
+      <a class="nav-link" href="{% url 'login' %}">Log in</a>
+      <a class="btn btn-sm" href="{% url 'register' %}">Sign up</a>
+      {% endif %}
+    </nav>
+  </header>
+
+  <!-- Scroll story. The page's scroll position inside .story drives the 3D building
+       (p = 0..1); each .panel is shown from its data-from until the next panel's. -->
+  <main>
+    <section class="story" id="story">
+      <div class="sticky" id="sticky">
+
+        <!-- The 3D building, drawn on the page's gradient. It is aimed at the .slot of
+             the current panel. -->
+        <canvas id="stage" aria-label="3D model of the ING block"></canvas>
+
+        <!-- Frame 1: hero -->
+        <section class="panel panel-hero" data-stage="hero" data-from="0" data-to="0.19">
+          <p class="live-pill"><span class="dot" id="live-dot"></span><span id="live-text">Connecting to the live map…</span></p>
+          <div class="slot slot-hero"></div>
+          <h1>Where can I sit?</h1>
+          <p class="sub">A camera watches the classroom and finds every free seat, live.</p>
+          <div class="ctas">
+            <a class="btn btn-lg" id="open-map" href="{% url 'live' %}">Open live seat map</a>
+            {% if not user.is_authenticated %}<a class="btn btn-lg btn-outline" href="{% url 'login' %}">Log in to book</a>{% endif %}
+          </div>
+          <a class="scroll-cue" href="#" data-goto="floors">Scroll &darr;</a>
+        </section>
+
+        <!-- Frame 2: three floors -->
+        <section class="panel panel-split" data-stage="floors" data-from="0.2" data-to="0.42">
+          <div class="split-text">
+            <span class="tag">One building, three floors</span>
+            <h2>Every floor of the college, together in one view.</h2>
+            <p class="sub">Switch between study zones across all three levels before you walk across campus.</p>
+          </div>
+          <div class="split-media">
+            <div class="slot slot-floors"></div>
+            <ul class="floor-pills" aria-label="Floors">
+              <li><span class="dot"></span>Second floor</li>
+              <li><span class="dot"></span>First floor</li>
+              <li><span class="dot dot-green"></span>Ground floor</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- Frame 3: ground floor -->
+        <section class="panel panel-split" data-stage="ground" data-from="0.42" data-to="0.64">
+          <div class="split-text">
+            <span class="tag">Ground floor</span>
+            <h2>A camera watches this floor, so the map is always up to date.</h2>
+            <p class="sub">Occupancy updates automatically every few seconds without anyone needing to tap a sensor.</p>
+          </div>
+          <div class="split-media">
+            <div class="slot slot-wide">
+              <span class="chip"><span class="chip-icon"><img src="{% static 'icons/camera.svg' %}" width="16" height="16" alt="" /></span>Live camera</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Frame 4: the camera room (not in the Figma file; same layout as frame 3) -->
+        <section class="panel panel-split" data-stage="room" data-from="0.66" data-to="0.86">
+          <div class="split-text">
+            <span class="tag" id="room-tag">This room</span>
+            <h2>One phone in the corner sees every seat.</h2>
+            <p class="sub">Free, taken, or just a bag on the chair: each seat in this room shows up on the map as it changes.</p>
+          </div>
+          <div class="split-media">
+            <div class="slot slot-wide">
+              <span class="chip"><span class="dot" id="room-dot"></span><span id="room-chip">Waiting for the camera…</span></span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Frame 5: call to action -->
+        <section class="panel panel-cta" data-stage="cta" data-from="0.88" data-to="1.01">
+          <div class="cta-band">
+            <div class="slot slot-thumb"></div>
+            <h2>See the seats for yourself.</h2>
+            <div class="ctas">
+              <a class="btn btn-lg btn-white" id="open-room" href="{% url 'live' %}">Open the room &rarr;</a>
+              {% if not user.is_authenticated %}<a class="btn btn-lg btn-line" href="{% url 'register' %}">Create an account</a>{% endif %}
+            </div>
+            <a class="cta-more" href="#how">or keep scrolling.</a>
+          </div>
+        </section>
+
+        <nav class="dots" aria-label="Story progress">
+          <button type="button" data-goto="hero" aria-label="Where can I sit?"></button>
+          <button type="button" data-goto="floors" aria-label="Three floors"></button>
+          <button type="button" data-goto="ground" aria-label="Ground floor"></button>
+          <button type="button" data-goto="room" aria-label="The camera room"></button>
+          <button type="button" data-goto="cta" aria-label="See the seats"></button>
+        </nav>
+      </div>
+    </section>
+
+    <section class="how" id="how">
+      <h2>How it works</h2>
+      <p class="sub">Three quick steps from your room to a reserved study desk.</p>
+      <div class="steps">
+        <article class="step">
+          <div class="step-top"><span class="step-icon"><img src="{% static 'icons/step-see.svg' %}" width="24" height="24" alt="" /></span><span class="step-n">1</span></div>
+          <h3>See</h3>
+          <p>Check live seat status on the 3D map.</p>
+        </article>
+        <article class="step">
+          <div class="step-top"><span class="step-icon"><img src="{% static 'icons/step-book.svg' %}" width="24" height="24" alt="" /></span><span class="step-n">2</span></div>
+          <h3>Book</h3>
+          <p>Pick a free seat and a time slot.</p>
+        </article>
+        <article class="step">
+          <div class="step-top"><span class="step-icon"><img src="{% static 'icons/step-sit.svg' %}" width="24" height="24" alt="" /></span><span class="step-n">3</span></div>
+          <h3>Sit</h3>
+          <p>Check in when you arrive. Your seat is held for you.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="foot-in">
+      <span class="foot-brand"><img src="{% static 'icons/logo-footer.svg' %}" width="36" height="36" alt="" />SeatSense · Herald College</span>
+      <nav class="foot-links" aria-label="Footer">
+        <a id="foot-live" href="{% url 'live' %}">Live map</a>
+        {% if not user.is_authenticated %}
+        <a href="{% url 'login' %}">Log in</a>
+        <a href="{% url 'register' %}">Sign up</a>
+        {% endif %}
+      </nav>
+      <span class="foot-note">Only @heraldcollege.edu.np accounts can book.</span>
+    </div>
+  </footer>
+
+  <noscript><p class="nojs">This page needs JavaScript. <a href="{% url 'live' %}">Open the live seat map</a>.</p></noscript>
+  <script type="module" src="{% static 'js/intro.js' %}"></script>
+</body>
+</html>

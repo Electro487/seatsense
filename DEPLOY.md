@@ -6,8 +6,12 @@
   repo, branch `feature/32-seats`, **Language: Docker** (uses the `Dockerfile`, leave the
   build and start commands empty), Health Check Path `/health`, environment variable
   `DETECTOR_TOKEN` = the same value as in the local `.env`. Do not set `PORT`.
-- Every push to that branch redeploys. The website (`frontend/`, Vercel,
-  `https://seatsense-fyp.vercel.app`) also deploys on push and points at Render by default.
+- Every push to that branch redeploys. This service is ONLY the seat backend (FastAPI).
+- **Website + accounts (2026-12-09): now one Django service, `django_backend/`, NOT deployed yet**
+  (the old Vercel site `frontend/` is obsolete). Plan: second Render Docker web service,
+  gunicorn `seatsense_api.wsgi`, `collectstatic` at build, Neon `DATABASE_URL`, env vars
+  `SECRET_KEY`, `SITE_URL`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `SEAT_BACKEND_URL`
+  (= the URL above), `BEHIND_PROXY=1`, `RESEND_API_KEY`. See `django_backend/.env.example`.
 - Check: `curl.exe https://fyp-demo-70f8.onrender.com/health` → `"status":"ok"`,
   `"token_configured":true`, `"rooms"` lists both rooms. Latency:
   `venv\Scripts\python.exe tools\measure_latency.py --url wss://fyp-demo-70f8.onrender.com`
