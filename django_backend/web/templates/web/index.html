@@ -27,7 +27,6 @@
       <span>Seat<span class="brand-accent">Sense</span></span>
     </a>
     <nav class="nav" aria-label="Primary">
-      <a class="nav-link" id="skip" href="{% url 'live' %}">Live map</a>
       {% if user.is_authenticated %}
       <a class="nav-link" href="{% if user.is_staff %}{% url 'console' %}{% else %}{% url 'live' %}{% endif %}">Hi, {{ user.full_name|default:user.username|truncatechars:20 }}</a>
       <form class="nav-form" method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-sm" type="submit">Sign out</button></form>
@@ -50,7 +49,6 @@
 
         <!-- Frame 1: hero -->
         <section class="panel panel-hero" data-stage="hero" data-from="0" data-to="0.19">
-          <p class="live-pill"><span class="dot" id="live-dot"></span><span id="live-text">Connecting to the live map…</span></p>
           <div class="slot slot-hero"></div>
           <h1>Where can I sit?</h1>
           <p class="sub">A camera watches the classroom and finds every free seat, live.</p>
@@ -87,13 +85,12 @@
           </div>
           <div class="split-media">
             <div class="slot slot-wide">
-              <span class="chip"><span class="chip-icon"><img src="{% static 'icons/camera.svg' %}" width="16" height="16" alt="" /></span>Live camera</span>
             </div>
           </div>
         </section>
 
         <!-- Frame 4: the camera room (not in the Figma file; same layout as frame 3) -->
-        <section class="panel panel-split" data-stage="room" data-from="0.66" data-to="0.86">
+        <section class="panel panel-split" data-stage="room" data-from="0.66" data-to="1.01">
           <div class="split-text">
             <span class="tag" id="room-tag">This room</span>
             <h2>One phone in the corner sees every seat.</h2>
@@ -101,21 +98,7 @@
           </div>
           <div class="split-media">
             <div class="slot slot-wide">
-              <span class="chip"><span class="dot" id="room-dot"></span><span id="room-chip">Waiting for the camera…</span></span>
             </div>
-          </div>
-        </section>
-
-        <!-- Frame 5: call to action -->
-        <section class="panel panel-cta" data-stage="cta" data-from="0.88" data-to="1.01">
-          <div class="cta-band">
-            <div class="slot slot-thumb"></div>
-            <h2>See the seats for yourself.</h2>
-            <div class="ctas">
-              <a class="btn btn-lg btn-white" id="open-room" href="{% url 'live' %}">Open the room &rarr;</a>
-              {% if not user.is_authenticated %}<a class="btn btn-lg btn-line" href="{% url 'register' %}">Create an account</a>{% endif %}
-            </div>
-            <a class="cta-more" href="#how">or keep scrolling.</a>
           </div>
         </section>
 
@@ -124,7 +107,6 @@
           <button type="button" data-goto="floors" aria-label="Three floors"></button>
           <button type="button" data-goto="ground" aria-label="Ground floor"></button>
           <button type="button" data-goto="room" aria-label="The camera room"></button>
-          <button type="button" data-goto="cta" aria-label="See the seats"></button>
         </nav>
       </div>
     </section>

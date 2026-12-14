@@ -8,7 +8,6 @@
   --muted: #71717a;
   --line: #e4e4e7;
   --green: #22c55e;
-  --amber: #f59e0b;
   --paper: #f8fafa;
   --night: #141a3a;
   --bar-h: 77px;
@@ -75,7 +74,7 @@ img { display: block; }
 }
 .btn:hover { background: var(--teal-ink); }
 .btn:active { transform: translateY(1px); }
-.btn:focus-visible, .nav-link:focus-visible, .dots button:focus-visible, .scroll-cue:focus-visible, .cta-more:focus-visible {
+.btn:focus-visible, .nav-link:focus-visible, .dots button:focus-visible, .scroll-cue:focus-visible {
   outline: 2px solid var(--teal);
   outline-offset: 3px;
 }
@@ -83,14 +82,9 @@ img { display: block; }
 .btn-lg { height: 56px; padding: 0 32px; font-size: 17px; line-height: 24px; }
 .btn-outline { background: #fff; color: var(--ink); border: 1px solid var(--line); }
 .btn-outline:hover { background: #f4f4f5; }
-.btn-white { background: #fff; color: var(--teal-ink); }
-.btn-white:hover { background: var(--teal-soft); }
-.btn-line { background: transparent; color: #fff; border: 2px solid #fff; filter: none; }
-.btn-line:hover { background: rgba(255, 255, 255, 0.12); }
-.btn-white:focus-visible, .btn-line:focus-visible, .cta-more:focus-visible { outline-color: #fff; }
 
 /* ---------- scroll story ---------- */
-.story { position: relative; height: 560vh; }
+.story { position: relative; height: 496vh; }   /* = 100vh + 460vh * 0.86 (P_MAX in intro.js) */
 .sticky {
   position: sticky;
   top: 0;
@@ -98,15 +92,6 @@ img { display: block; }
   height: 100svh;
   overflow: hidden;
   background: linear-gradient(180deg, #cffafe 0%, var(--paper) 100%);
-}
-/* The last stage (call to action) sits on the plain page colour, as in Figma. */
-.sticky::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--paper);
-  opacity: var(--cta, 0);
-  pointer-events: none;
 }
 
 .panel {
@@ -139,23 +124,8 @@ h1, h2, h3, p { margin: 0; }
 }
 .panel-hero h1 { font-size: clamp(40px, 5.5vw, 64px); line-height: 1.125; letter-spacing: -1.5px; font-weight: 700; }
 .ctas { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; padding-top: 4px; }
-.live-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 17px;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 9999px;
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 500;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.05));
-}
 .dot { width: 8px; height: 8px; border-radius: 9999px; background: var(--teal); flex: none; }
-.live-pill .dot { width: 10px; height: 10px; background: #a1a1aa; }
-.dot[data-kind="live"], .dot-green { background: var(--green); }
-.dot[data-kind="stale"] { background: var(--amber); }
+.dot-green { background: var(--green); }
 .scroll-cue {
   position: absolute;
   bottom: 26px;
@@ -201,7 +171,7 @@ h1, h2, h3, p { margin: 0; }
   flex-direction: column;
   justify-content: space-between;
 }
-.floor-pills li, .chip {
+.floor-pills li {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -221,31 +191,9 @@ h1, h2, h3, p { margin: 0; }
 .slot-hero { height: clamp(230px, 100svh - 500px, 430px); aspect-ratio: 1.7; max-width: 86vw; }
 .slot-floors { width: min(520px, 36vw); aspect-ratio: 500 / 400; }
 .slot-wide { width: min(620px, 44vw); aspect-ratio: 620 / 400; }
-.slot-thumb { width: 160px; height: 96px; }
-.chip {
-  position: absolute;
-  top: 48px;
-  right: 56px;
-  padding: 7px 15px 7px 11px;
-  border-color: var(--teal);
-  font-weight: 600;
-  filter: none;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
-}
-.chip .dot { width: 10px; height: 10px; margin: 0 4px; background: #a1a1aa; }
-.chip-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 9999px;
-  background: var(--teal);
-}
 
 /* The 3D building: a transparent canvas over the whole viewport, under the text. No
-   frame (the dark card in the Figma file was only there for the screenshot). In the call
-   to action it sits above the teal band and lets clicks through to the thumbnail slot. */
+   frame (the dark card in the Figma file was only there for the screenshot). */
 #stage {
   position: absolute;
   inset: 0;
@@ -255,29 +203,7 @@ h1, h2, h3, p { margin: 0; }
   height: 100%;
   touch-action: pan-y;
 }
-body[data-stage="cta"] #stage { z-index: 3; pointer-events: none; }
-.panel.on .slot-thumb { pointer-events: auto; cursor: pointer; }
 
-/* Frame 5: teal call-to-action band */
-.panel-cta { display: flex; align-items: center; justify-content: center; padding: 24px 48px 48px; }
-.cta-band {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 24px;
-  width: 100%;
-  max-width: 1024px;
-  padding: 64px 48px;
-  border-radius: 16px;
-  background: var(--teal);
-  box-shadow: 0 12px 36px -8px rgba(8, 145, 178, 0.28);
-  color: #fff;
-  text-align: center;
-}
-.cta-band h2 { font-size: clamp(32px, 3.4vw, 48px); line-height: 1.167; letter-spacing: -0.75px; font-weight: 700; }
-.cta-band .ctas { padding-top: 8px; }
-.cta-more { color: rgba(255, 255, 255, 0.9); font-size: 16px; line-height: 24px; text-decoration: none; padding-top: 4px; }
-.cta-more:hover { text-decoration: underline; }
 
 /* Progress dots on the right */
 .dots {
@@ -396,12 +322,9 @@ body[data-stage="cta"] #stage { z-index: 3; pointer-events: none; }
   .slot-wide { width: min(86vw, 460px); }
   .floor-pills { height: auto; gap: 10px; padding: 0; }
   .floor-pills li { padding: 6px 12px; font-size: 13px; }
-  .chip { top: 12px; right: 12px; }
   .panel-hero { padding: 12px 20px 56px; gap: 16px; }
   .slot-hero { height: clamp(200px, 100svh - 470px, 340px); }
   .btn-lg { height: 48px; padding: 0 22px; font-size: 16px; }
-  .panel-cta { padding: 16px; }
-  .cta-band { padding: 40px 20px; }
   .dots { right: 10px; }
   .how { padding: 96px 20px; }
   .steps { flex-direction: column; }

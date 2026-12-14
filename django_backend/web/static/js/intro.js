@@ -3,7 +3,7 @@
 //
 // Page layout: a tall .story section with a sticky viewport. Scrolling through .story
 // drives the 3D building (p below) and switches the text panels (hero, floors, ground,
-// room, cta: each .panel has a data-from). The building is drawn straight on the page's
+// room: each .panel has a data-from). The building is drawn straight on the page's
 // gradient (no frame) and glides onto the empty .slot of the current panel. After the
 // story: "How it works" + footer.
 //
@@ -20,7 +20,7 @@
 //   0.34 - 0.5   the floors come together
 //   0.5  - 0.62  the camera floor (ground floor) is picked: the floors above lift + fade
 //   0.62 - 0.80  the camera room lights up, the camera moves above it (outside view)
-//   0.88 - 1     call to action: the building shrinks into the teal band's thumbnail
+//   0.80 - 0.86  the room stays lit, then the page goes straight on to "How it works"
 // "Open the room" goes to NEXT_PAGE. Today that is the live 2D seat map (/live/);
 // later it will be the inside 3D view of the room with live seat colours (+ login first).
 // Log in / Sign up links and the signed-in header are plain Django template code (index.html).
@@ -30,11 +30,10 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { WS } from './backend.js';
 
 const FLOORS = 3;          // ground, 1st, 2nd (the roof band is one more piece on top)
 const REAL_FLOOR = 0;      // the camera is on the ground floor
-const REAL_ROOM = 'G-R6';  // which room has the camera: ground floor, back row, by the steel stair
+const REAL_ROOM = 'G-R2';  // which room has the camera: ground floor, front row (courtyard side), the middle one
 const NEXT_PAGE = document.body.dataset.next || '/live/';
 const H = 3.6;             // floor-to-floor height (m)
 const SLAB = 0.3;          // slab thickness
@@ -56,14 +55,14 @@ const FOOTPRINT = [[-14.5, -15], [13, -15], [13, 0.75], [0, 0.75], [0, 9.2], [-1
 const CENTER = { x: -0.75, z: -2.9 };  // pivot for turning (middle of the footprint)
 
 const COLORS = {
-  white: 0xe3e8ee,
+  white: 0xebf0f6,
   green: 0x9fcb93,
   glass: 0x3f78c0,
   frame: 0x8e98a4,
-  slab: 0xd9dee5,
+  slab: 0xe1e6ed,
   metal: 0x3b4048,
   tile: 0x56627f,
-  part: 0xc9d0da,
+  part: 0xd1d8e2,
   edge: 0x9aa6c0,
   accent: 0x5eead4,
 };
@@ -84,7 +83,7 @@ function nextHref() {
   return NEXT_PAGE + (b ? '?backend=' + encodeURIComponent(b) : '');
 }
 const $ = (id) => document.getElementById(id);
-for (const id of ['skip', 'open-map', 'open-room', 'foot-live']) $(id).href = nextHref();
+for (const id of ['open-map', 'foot-live']) $(id).href = nextHref();
 $('room-tag').textContent = `Room ${REAL_ROOM}`;
 let leaving = false;
 function goNext() {
@@ -323,11 +322,13 @@ let roomSel = 0;   // how far the camera room is highlighted (for clicks)
 
 // p runs 0..1 while the sticky viewport is pinned inside .story.
 const story = $('story');
+// The last stage needs no long empty scroll: p only goes up to P_MAX over the whole story.
+const P_MAX = 0.86;
 function storyRange() { return Math.max(1, story.offsetHeight - innerHeight); }
 function readScroll() {
   $('bar').classList.toggle('scrolled', scrollY > 24);
   if (forcedP !== null) { pTarget = forcedP; return; }
-  pTarget = clamp((scrollY - story.offsetTop) / storyRange(), 0, 1);
+  pTarget = clamp((scrollY - story.offsetTop) / storyRange(), 0, 1) * P_MAX;
 }
 addEventListener('scroll', readScroll, { passive: true });
 
@@ -339,7 +340,6 @@ function updateScene() {
   const e = ease(seg(p, 0.34, 0.5));           // assemble
   const fs = ease(seg(p, 0.5, 0.62));          // pick the floor
   const rs = ease(seg(p, 0.62, 0.8));          // light the room
-  const cs = ease(seg(p, 0.86, 0.94));         // call to action: whole building again (thumbnail)
   roomSel = rs;
 
   pieces.forEach((f, i) => {
@@ -348,15 +348,15 @@ function updateScene() {
     // half see-through floors over the room looked messy and got in the camera's way
     // one after the other, from the top: roof first, then 2nd floor, then 1st floor
     const up = FLOORS - i;
-    const fi = f.real ? 0 : ease(seg(p, 0.5 + 0.02 * up, 0.56 + 0.02 * up)) * (1 - cs);
+    const fi = f.real ? 0 : ease(seg(p, 0.5 + 0.02 * up, 0.56 + 0.02 * up));
     const lift = (i - REAL_FLOOR) * 5 * fi;
     f.g.position.set((i - MID) * 3 * spread, i * H + i * GAP * spread + lift, 0);
     f.g.rotation.y = (i - MID) * 0.45 * spread;
-    if (f.real) setPieceOpacity(f, 1, 1 - 0.7 * rs * (1 - cs));
+    if (f.real) setPieceOpacity(f, 1, 1 - 0.7 * rs);
     else setPieceOpacity(f, 1 - fi);
     if (f.edgeM) f.edgeM.opacity = f.edgeM.userData.base * f.opacity;
   });
-  building.rotation.y = lerp(lerp(BASE_ROT + (1 - turn) * Math.PI * 1.25, ROOM_ROT, rs), BASE_ROT, cs);
+  building.rotation.y = lerp(BASE_ROT + (1 - turn) * Math.PI * 1.25, ROOM_ROT, rs);
 
   // Camera floor: teal outline once picked. Camera room: glow, frame, light.
   R.edgeM.color.copy(edgeBase).lerp(edgeLit, fs);
@@ -373,8 +373,6 @@ function updateScene() {
   const dist = lerp(56, 46, e) * aspectK * heroK;   // the building may reach past its slot (no frame)
   const target = new THREE.Vector3(0, ty - dist * 0.05, 0);
   const pos = new THREE.Vector3(0, ty + dist * 0.3, dist);
-  const wholeT = target.clone();                 // whole assembled building (for the thumbnail)
-  const wholeP = pos.clone();
 
   // Ground floor: the whole floor fits the screen (portrait phones too), seen from the
   // front and above.
@@ -390,8 +388,6 @@ function updateScene() {
   const rView = new THREE.Vector3(0, 1.05, 1).applyAxisAngle(UP, building.rotation.y).normalize();
   target.lerp(tmp, rs);
   pos.lerp(tmp.clone().addScaledVector(rView, fitDist(ROOM_RADIUS)), rs);
-  target.lerp(wholeT, cs);
-  pos.lerp(wholeP, cs);
 
   camera.position.copy(pos);
   camera.lookAt(target);
@@ -413,7 +409,7 @@ const sticky = $('sticky');
 const panels = [...document.querySelectorAll('.panel')];
 const dots = [...document.querySelectorAll('.dots button')];
 // Where each stage is "in the middle" (for the dots, the scroll cue, clicks).
-const STAGE_P = { hero: 0, floors: 0.32, ground: 0.56, room: 0.78, cta: 0.95 };
+const STAGE_P = { hero: 0, floors: 0.32, ground: 0.56, room: 0.78 };
 let stageName = '';
 
 function stageAt(q) {
@@ -451,12 +447,10 @@ function updateOverlay() {
     document.body.dataset.stage = name;
     placeCard(!first && !reduceMotion);
   }
-  // The gradient gives way to the plain page colour for the call to action.
-  sticky.style.setProperty('--cta', seg(p, 0.86, 0.9).toFixed(3));
 }
 
 function scrollToP(target) {
-  const top = story.offsetTop + storyRange() * target;
+  const top = story.offsetTop + storyRange() * Math.min(1, target / P_MAX);
   scrollTo({ top, behavior: reduceMotion ? 'auto' : 'smooth' });
 }
 document.querySelectorAll('[data-goto]').forEach((el) => el.addEventListener('click', (ev) => {
@@ -472,56 +466,7 @@ addEventListener('pageshow', (ev) => {
   readScroll();
 });
 
-// ---------- live free-seat count (same WebSocket as the live map, PROTOCOL.md) ----------
-// Also wakes the sleeping Render server before anyone opens the room.
-const live = { seats: {}, updated: null, detector: 'offline', connected: false, seq: null };
-function showLive() {
-  const ids = Object.keys(live.seats);
-  const free = ids.filter((id) => live.seats[id] === 0).length;
-  const known = live.connected && live.updated !== null && ids.length > 0;
-  const isLive = known && live.detector === 'live';
-  const kind = isLive ? 'live' : known ? 'stale' : '';
-  let text, chip;
-  if (!live.connected) { text = 'Connecting to the live map…'; chip = 'Waiting for the camera…'; }
-  else if (!known) { text = 'Live map ready, camera not started'; chip = 'Camera not started'; }
-  else if (isLive) { text = `Live now: ${free} of ${ids.length} seats free`; chip = `${free} of ${ids.length} seats free`; }
-  else { text = `Last seen: ${free} of ${ids.length} seats free`; chip = `Last seen: ${free} of ${ids.length} free`; }
-  $('live-text').textContent = text;
-  $('room-chip').textContent = chip;
-  for (const id of ['live-dot', 'room-dot']) {
-    if (kind) $(id).dataset.kind = kind; else delete $(id).dataset.kind;
-  }
-}
-let liveRetry = 1000;
-function connectLive() {
-  let ws;
-  try { ws = new WebSocket(WS); } catch { return; }
-  ws.onopen = () => { liveRetry = 1000; };
-  ws.onmessage = (ev) => {
-    let m;
-    try { m = JSON.parse(ev.data); } catch { return; }
-    if (m.type === 'snapshot') {
-      Object.assign(live, { seats: { ...m.seats }, updated: m.updated ?? null, detector: m.detector || 'offline', connected: true, seq: m.seq });
-    } else if (m.type === 'delta') {
-      if (live.seq === null || m.seq !== live.seq + 1) { ws.close(); return; }   // missed one: resync
-      live.seq = m.seq;
-      Object.assign(live.seats, m.changes);
-      live.updated = m.ts ?? Date.now();
-    } else if (m.type === 'status') {
-      live.detector = m.detector || live.detector;
-    } else return;
-    showLive();
-  };
-  ws.onclose = () => {
-    live.connected = false;
-    live.seq = null;
-    showLive();
-    setTimeout(connectLive, liveRetry);
-    liveRetry = Math.min(liveRetry * 2, 15000);
-  };
-}
-showLive();
-connectLive();
+// (no live data on the landing page any more: user, 2026-12-14)
 
 // ---------- clicks on the building ----------
 const ray = new THREE.Raycaster();
@@ -543,9 +488,6 @@ function hitsBuilding(ev) {
   return ray.intersectObject(building, true).some((h) => !h.object.userData.ground);
 }
 
-// In the call to action the small building sits on the teal band; the canvas lets
-// clicks through there, the thumbnail's slot takes them.
-document.querySelector('.slot-thumb').addEventListener('click', goNext);
 canvas.addEventListener('click', (ev) => {
   if (roomSel > 0.5 && hitsRoom(ev)) { goNext(); return; }
   // Clicking the building before the room is lit: jump to the lit room.
