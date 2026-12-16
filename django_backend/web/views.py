@@ -19,6 +19,13 @@ def live(request):
     return _page(request, "web/live.html")
 
 
+@login_required          # signed-in students and staff only; others go to /login/?next=/room/
+def room(request):
+    """3D view of the classroom, seats coloured live (static/js/room.js). Step 1: just the
+    model loaded and orbitable; no live colours or booking yet."""
+    return _page(request, "web/room.html")
+
+
 @user_passes_test(lambda u: u.is_authenticated and u.is_staff, login_url="/admin-login/")
 def console(request):
     """Placeholder for the admin console (dashboard, seats, cameras, bookings, users, analytics)."""

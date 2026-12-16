@@ -1,0 +1,35 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seat Sense — 3D room</title>
+  <meta name="description" content="3D view of the classroom, seats shown live from the camera." />
+  <meta name="seat-backend" content="{{ seat_backend }}" />
+  <link rel="icon" href="{% static 'icons/logo.svg' %}" type="image/svg+xml" />
+  <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/room.css' %}" />
+  <script type="importmap">
+  {"imports": {
+    "three": "{% static 'vendor/three/three.module.min.js' %}",
+    "three/addons/": "{% static 'vendor/three/addons/' %}"
+  }}
+  </script>
+</head>
+<body data-model="{% static 'models/classroom.glb' %}">
+  <main class="page room-page">
+    <header class="top">
+      <div>
+        <a class="back-link" href="{% url 'live' %}">&larr; 2D map</a>
+        <h1>Seat Sense</h1>
+        <p class="room">Classroom · 3D view (step 1: model only, no live seats yet)</p>
+      </div>
+    </header>
+    <div class="viewer-wrap">
+      <div id="viewer"></div>
+      <p class="viewer-hint">Drag to look around · WASD / arrows to walk · scroll to zoom</p>
+    </div>
+  </main>
+  <script type="module" src="{% static 'js/room.js' %}"></script>
+</body>
+</html>

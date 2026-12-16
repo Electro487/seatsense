@@ -65,3 +65,7 @@ django_backend/.env
 media/
 django_backend/*.sqlite3
 django_backend/staticfiles/
+
+# MediaMTX (downloaded RTMP relay for streaming a DJI camera over Wi-Fi): a local tool,
+# not project code. Re-download with the link in PROGRESS.md.
+mediamtx/
