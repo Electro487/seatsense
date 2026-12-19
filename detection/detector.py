@@ -7,7 +7,7 @@
 
 How it runs:
   * a reader thread pulls frames from the phone and keeps only the newest one,
-  * this loop takes the newest frame, finds people and bags, updates the 32 seat states,
+  * this loop takes the newest frame, finds people, updates the 32 seat states,
   * seat changes are handed to the sender (its own thread, never blocks this loop);
     the first full state is sent only once the states have settled (about 6 s of
     watching), until then the status is "starting",
@@ -114,13 +114,12 @@ class Detector:
         pipe_cfg = self.settings.get("pipeline", {})
         self.max_fps = pipe_cfg.get("max_fps", 0) if max_fps is None else max_fps
         self.camera_lost_after = pipe_cfg.get("camera_lost_after_s", 3.0)
-        # Every seat starts VACANT and needs time to become OCCUPIED (occupy_after_s) or
-        # ITEM (item_after_s, checked once per item_every_s). Until that much watching
-        # is done, the states are not sent: after a restart the backend would otherwise
-        # show every occupied seat as empty for a few seconds.
+        # Every seat starts VACANT and needs time to become OCCUPIED (occupy_after_s).
+        # Until that much watching is done, the states are not sent: after a restart
+        # the backend would otherwise show every occupied seat as empty for a few seconds.
         if settle_s is None:
             lg = self.settings.get("logic", {})
-            settle_s = max(lg.get("occupy_after_s", 2.0), lg.get("item_after_s", 5.0) + lg.get("item_every_s", 1.0))
+            settle_s = lg.get("occupy_after_s", 2.0)
         self.settle_s = settle_s
         self.watched_s = 0.0                     # seconds of frames whose seat states were not held
         self._t_prev = None
@@ -173,7 +172,6 @@ class Detector:
             return False
         self.pipe._prepare(frame)
         self.engine.persons(frame, self.pipe.roi)
-        self.engine.items(frame, self.pipe.roi)
         return True
 
     def step(self, timeout: float = 1.0):
@@ -222,7 +220,7 @@ class Detector:
         if res.changes:
             c = res.counts()
             stamp = time.strftime("%H:%M:%S", time.localtime(t_wall))
-            totals = f"(occupied {c['OCCUPIED']}, item {c['ITEM']}, vacant {c['VACANT']})"
+            totals = f"(occupied {c['OCCUPIED']}, vacant {c['VACANT']})"
             if len(res.changes) <= 4:
                 for seat, state in res.changes:
                     self.log(f"[{stamp}] {seat} -> {state}   {totals}")
@@ -240,10 +238,9 @@ class Detector:
     def render(self, frame, res):
         vis = draw.draw_layout(frame.copy(), self.pipe.seats, res.states)
         draw.draw_people(vis, res.persons, {i: (info.seat or info.reject or "") for i, info in enumerate(res.infos)})
-        draw.draw_items(vis, res.items)
         c = res.counts()
         s = self.stats
-        lines = [f"occupied {c['OCCUPIED']}   item {c['ITEM']}   vacant {c['VACANT']}",
+        lines = [f"occupied {c['OCCUPIED']}   vacant {c['VACANT']}",
                  f"{s.fps():.1f} fps   {np.median(s.process_ms) if s.process_ms else 0:.0f} ms/frame   "
                  f"frame-to-state {np.median(s.latency_ms) if s.latency_ms else 0:.0f} ms   {self.status}"]
         if self.auto is not None and self.auto.uncertain:

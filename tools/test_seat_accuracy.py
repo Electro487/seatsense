@@ -2,14 +2,13 @@
 
 Three sets, all built from the AI class photo (see tools/scene_sim.py):
   full    the full class, as-is and in 10 lighting / blur / resolution variants
-  partial 30 random classes, 40-95 % full, bags present or not, each in one of the variants
-  empty   nobody there (with and without the bags)
+  partial 30 random classes, 40-95 % full, each in one of the variants
+  empty   nobody there
 
 Each picture is judged on its own (no smoothing over time), so this is the raw
 per-frame accuracy. Reported per row (row 1 = front, row 4 = back) and per bench.
 
-Run:  venv\\Scripts\\python.exe tools\\test_seat_accuracy.py                 (people + bags)
-      venv\\Scripts\\python.exe tools\\test_seat_accuracy.py --no-items      (people only)
+Run:  venv\\Scripts\\python.exe tools\\test_seat_accuracy.py
 Out:  results/<name>/summary.json  (+ img/ examples, not committed)
 """
 from __future__ import annotations
@@ -34,44 +33,33 @@ from detection.settings import load_settings  # noqa: E402
 from scene_sim import Scene  # noqa: E402
 from variants import make_variants  # noqa: E402
 
-STATES = ("VACANT", "OCCUPIED", "ITEM")
+STATES = ("VACANT", "OCCUPIED")
 
 
 def build_cases(scene: Scene, n_partial: int, seed: int):
     rng = random.Random(seed)
     names = list(make_variants(scene.base).keys())
-    cases = [("full", v, None, None) for v in names]
+    cases = [("full", v, None) for v in names]
     for k in range(n_partial):
         n = rng.randint(int(0.4 * len(scene.person_ids)), int(0.95 * len(scene.person_ids)))
         present = frozenset(rng.sample(scene.person_ids, n))
-        bags = frozenset(b for b in scene.bag_ids if rng.random() < 0.5)
-        cases.append(("partial", names[k % len(names)], present, bags))
-    cases.append(("empty", "original", frozenset(), frozenset(scene.bag_ids)))
-    cases.append(("empty", "original", frozenset(), frozenset()))
+        cases.append(("partial", names[k % len(names)], present))
+    cases.append(("empty", "original", frozenset()))
     return cases
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--no-items", action="store_true", help="people only: a bag seat counts as VACANT")
     ap.add_argument("--name", default=None)
     ap.add_argument("--partial", type=int, default=30)
     ap.add_argument("--seed", type=int, default=7)
-    ap.add_argument("--item-model", default=None)
-    ap.add_argument("--item-conf", type=float, default=None)
     ap.add_argument("--person-model", default=None)
     args = ap.parse_args()
-    name = args.name or ("step4_seat_accuracy" if args.no_items else "step5_seat_accuracy_items")
+    name = args.name or "step4_seat_accuracy"
     out = ROOT / "results" / name
     (out / "img").mkdir(parents=True, exist_ok=True)
 
     st = load_settings()
-    if args.no_items:
-        st["model"]["item_model"] = None
-    if args.item_model:
-        st["model"]["item_model"] = args.item_model
-    if args.item_conf is not None:
-        st["model"]["item_conf"] = args.item_conf
     if args.person_model:
         st["model"]["person_model"] = args.person_model
     engine = Engine(**st["model"])
@@ -83,11 +71,9 @@ def main():
     per = {}     # (set, kind, key) -> [n, correct]
     confusion = {}
     errors, rows, saved = [], [], 0
-    for idx, (group, variant, present, bags) in enumerate(build_cases(scene, args.partial, args.seed)):
-        img = make_variants(scene.compose(present, bags))[variant]
-        truth = scene.truth(present, bags)
-        if args.no_items:
-            truth = {s: ("VACANT" if v == "ITEM" else v) for s, v in truth.items()}
+    for idx, (group, variant, present) in enumerate(build_cases(scene, args.partial, args.seed)):
+        img = make_variants(scene.compose(present))[variant]
+        truth = scene.truth(present)
         res = pipe.settle(img)
         wrong = []
         for s in seats:
@@ -102,20 +88,18 @@ def main():
             if not ok:
                 wrong.append({"seat": s["id"], "truth": want, "predicted": got})
         n_people = len(scene.person_ids) if present is None else len(present)
-        rows.append({"case": idx, "set": group, "variant": variant, "people": n_people,
-                     "bags": sorted(scene.bag_ids if bags is None else bags), "wrong": wrong})
+        rows.append({"case": idx, "set": group, "variant": variant, "people": n_people, "wrong": wrong})
         if wrong:
             errors.append(rows[-1])
         if wrong or (group == "partial" and saved < 3):
             saved += group == "partial" and not wrong
             vis = draw.draw_layout(img.copy(), pipe.seats, res.states)
             draw.draw_people(vis, res.persons)
-            draw.draw_items(vis, res.items)
             for w_ in wrong:
                 seat = next(x for x in pipe.seats if x.id == w_["seat"])
                 cv2.circle(vis, tuple(int(v) for v in seat.anchor), 26, (0, 0, 255), 3)
             cv2.imwrite(str(out / "img" / f"case{idx:02d}_{group}{'_ERR' if wrong else ''}.jpg"), vis)
-        print(f"case {idx:02d} {group:<8} {variant:<24} people {n_people:>2} bags {len(rows[-1]['bags'])}  "
+        print(f"case {idx:02d} {group:<8} {variant:<24} people {n_people:>2}  "
               f"wrong {len(wrong)}" + (f"  {wrong}" if wrong else ""))
 
     def table(group, kind):
@@ -123,7 +107,7 @@ def main():
                 for k, v in sorted(per.items()) if k[0] == group and k[1] == kind}
 
     summary = {
-        "name": name, "items": not args.no_items, "config": st["model"],
+        "name": name, "config": st["model"],
         "pictures": len(rows), "seat_decisions": per[("overall", "all", "all")][0],
         "overall": table("overall", "all")["all"],
         "per_row": table("overall", "row"),

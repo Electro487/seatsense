@@ -1,13 +1,13 @@
-"""Build test pictures with chosen people and bags present, from the one AI class photo.
+"""Build test pictures with chosen people present, from the one AI class photo.
 
-There is only one picture of a full class. To test empty seats next to taken ones,
-people coming and going, and bags left behind, this module cuts every person and bag
-out of that picture (segmentation masks), paints the room empty behind them
-(inpainting), and can then put any subset back:
+There is only one picture of a full class. To test empty seats next to taken ones and
+people coming and going, this module cuts every person out of that picture
+(segmentation masks), paints the room empty behind them (inpainting), and can then put
+any subset back:
 
     scene = Scene()
-    img = scene.compose(present={0, 1, 5}, bags={"A"})     # only these people / bags
-    truth = scene.truth(present={0, 1, 5}, bags={"A"})      # the true state of all 32 seats
+    img = scene.compose(present={0, 1, 5})     # only these people
+    truth = scene.truth(present={0, 1, 5})      # the true state of all 32 seats
 
 The emptied areas are blurry, not a real empty room. That is fine for checking that
 empty seats stay empty and for testing the timing logic; it is not a substitute for
@@ -25,11 +25,21 @@ sys.path.insert(0, str(ROOT))
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
 
-from detection.engine import box_iou, resolve_weights  # noqa: E402
+from detection.engine import resolve_weights  # noqa: E402
 
 AI_NAME = "aeb6d06a-8bd5-427e-ae50-4d2545d0aa70.png"
 CACHE = ROOT / "results" / "cache"
 SEG_MODEL = "yolo11x-seg.pt"
+
+
+def box_iou(a, b):
+    ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+    ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+    if inter <= 0:
+        return 0.0
+    ua = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+    return float(inter / ua) if ua > 0 else 0.0
 
 
 class Scene:
@@ -41,19 +51,15 @@ class Scene:
         gt = json.loads((ROOT / "tests" / "ground_truth.json").read_text())["images"][AI_NAME]
         gts = json.loads((ROOT / "tests" / "ground_truth_seats.json").read_text())["images"][AI_NAME]
         self.persons = gt["persons"]
-        self.bags = gt["bags"]
         self.person_seat = {int(k): v for k, v in gts["person_seat"].items()}
-        self.bag_seat = dict(gts["bag_seat"])
         self.all_seats = list(gts["seats"].keys())
         self.person_ids = [p["id"] for p in self.persons]
-        self.bag_ids = [b["id"] for b in self.bags]
         CACHE.mkdir(parents=True, exist_ok=True)
         mask_file, empty_file = CACHE / "ai_masks.npz", CACHE / "ai_empty.png"
         if rebuild or not mask_file.exists() or not empty_file.exists():
             self._build(mask_file, empty_file)
         data = np.load(mask_file)
         self.person_mask = {i: data[f"p{i}"].astype(bool) for i in self.person_ids}
-        self.bag_mask = {b: data[f"b{b}"].astype(bool) for b in self.bag_ids}
         self.empty = cv2.imread(str(empty_file))
 
     # ------------------------------------------------------------------ build once
@@ -84,15 +90,6 @@ class Scene:
             if m.sum() < 0.3 * (x2 - x1) * (y2 - y1):      # no usable mask: take the box
                 m[y1:y2, x1:x2] = True
             out[f"p{p['id']}"] = m
-        for b in self.bags:
-            iou, i = best(b["box"], ("backpack", "handbag", "suitcase"))
-            m = np.zeros((self.h, self.w), bool)
-            if i is not None and iou >= 0.4:
-                used.add(i)
-                m = masks[i].copy()
-            x1, y1, x2, y2 = [int(round(v)) for v in b["box"]]
-            m[y1:y2, x1:x2] |= True if m.sum() == 0 else False
-            out[f"b{b['id']}"] = m
         np.savez_compressed(mask_file, **out)
         union = np.zeros((self.h, self.w), np.uint8)
         for m in out.values():
@@ -106,42 +103,29 @@ class Scene:
         print(f"[scene] built masks ({fallback} people fell back to their box) and the emptied room")
 
     # ------------------------------------------------------------------ compose
-    def compose(self, present=None, bags=None, extra=None) -> np.ndarray:
-        """Picture with only `present` people and `bags` in it (None = all of them).
+    def compose(self, present=None, extra=None) -> np.ndarray:
+        """Picture with only `present` people in it (None = all of them).
 
         extra: optional list of (sprite_bgr, sprite_mask, x, y) pasted on top with their
         top-left corner at (x, y), e.g. a person walking in the aisle.
         """
         present = set(self.person_ids) if present is None else set(present)
-        bags = set(self.bag_ids) if bags is None else set(bags)
         img = self.empty.copy()
         keep = np.zeros((self.h, self.w), np.uint8)
         for i in present:
             keep[self.person_mask[i]] = 255
-        for b in bags:
-            keep[self.bag_mask[b]] = 255
         keep = cv2.dilate(keep, np.ones((5, 5), np.uint8)) > 0
         img[keep] = self.base[keep]
         for sprite, mask, x, y in extra or []:
             paste(img, sprite, mask, x, y)
         return img
 
-    def truth(self, present=None, bags=None) -> dict:
+    def truth(self, present=None) -> dict:
         present = set(self.person_ids) if present is None else set(present)
-        bags = set(self.bag_ids) if bags is None else set(bags)
         t = {s: "VACANT" for s in self.all_seats}
-        for b in bags:
-            t[self.bag_seat[b]] = "ITEM"
         for i in present:
             t[self.person_seat[i]] = "OCCUPIED"
         return t
-
-    def bag_sprite(self, bag_id: str):
-        """(sprite, mask) cut-out of one of the bags, to paste on another desk."""
-        m = self.bag_mask[bag_id]
-        ys, xs = np.nonzero(m)
-        y1, y2, x1, x2 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-        return self.base[y1:y2, x1:x2].copy(), m[y1:y2, x1:x2].copy()
 
 
 def paste(img, sprite, mask, x, y):
@@ -189,5 +173,5 @@ if __name__ == "__main__":
     out = ROOT / "results" / "cache"
     cv2.imwrite(str(out / "preview_empty.jpg"), s.empty)
     half = set(s.person_ids[::2])
-    cv2.imwrite(str(out / "preview_half.jpg"), s.compose(present=half, bags={"A"}))
-    print("people:", len(s.person_ids), "bags:", s.bag_ids, "-> previews in", out)
+    cv2.imwrite(str(out / "preview_half.jpg"), s.compose(present=half))
+    print("people:", len(s.person_ids), "-> previews in", out)

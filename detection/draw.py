@@ -4,14 +4,13 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
-from detection.engine import KP_LSHOULDER, KP_RSHOULDER, Item, Person
+from detection.engine import KP_LSHOULDER, KP_RSHOULDER, Person
 from detection.people import reference_point
 
 # BGR colours
 C_PERSON = (0, 220, 255)
-C_ITEM = (255, 0, 255)
 C_MISS = (0, 0, 255)
-C_STATE = {"VACANT": (90, 200, 60), "OCCUPIED": (40, 40, 230), "ITEM": (0, 165, 255)}
+C_STATE = {"VACANT": (90, 200, 60), "OCCUPIED": (40, 40, 230)}
 
 
 def _text(img, text, org, color, scale=0.5):
@@ -35,15 +34,7 @@ def draw_people(img, persons: list[Person], labels: dict | None = None):
     return img
 
 
-def draw_items(img, items: list[Item]):
-    for it in items:
-        x1, y1, x2, y2 = [int(v) for v in it.box]
-        cv2.rectangle(img, (x1, y1), (x2, y2), C_ITEM, 2)
-        _text(img, f"{it.name} {it.conf:.2f}", (x1, max(12, y1 - 4)), C_ITEM, 0.45)
-    return img
-
-
-def draw_missed(img, gt: dict, people_score: dict | None, bag_score: dict | None):
+def draw_missed(img, gt: dict, people_score: dict | None):
     if people_score:
         missed = set(people_score["missed"])
         for g in gt.get("persons", []):
@@ -51,13 +42,6 @@ def draw_missed(img, gt: dict, people_score: dict | None, bag_score: dict | None
                 x, y = [int(v) for v in g["shoulders"]]
                 cv2.circle(img, (x, y), 18, C_MISS, 3)
                 _text(img, "MISSED", (x - 28, y - 22), C_MISS, 0.5)
-    if bag_score:
-        missed = set(bag_score["missed"])
-        for g in gt.get("bags", []):
-            if g["id"] in missed:
-                x1, y1, x2, y2 = [int(v) for v in g["box"]]
-                cv2.rectangle(img, (x1, y1), (x2, y2), C_MISS, 2)
-                _text(img, "BAG MISSED", (x1, y1 - 6), C_MISS, 0.5)
     return img
 
 
@@ -65,7 +49,7 @@ def draw_layout(img, seats: list, states: dict | None = None, show_ids: bool = T
     """Draw seat cells, anchors and (optionally) the state colour of each seat.
 
     seats: list of calibrated seats (objects with .id, .cell (4x2 px), .anchor (x, y)).
-    states: {seat_id: "VACANT" | "OCCUPIED" | "ITEM"} or None for a neutral overlay.
+    states: {seat_id: "VACANT" | "OCCUPIED"} or None for a neutral overlay.
     """
     overlay = img.copy()
     for s in seats:

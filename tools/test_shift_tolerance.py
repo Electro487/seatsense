@@ -35,7 +35,6 @@ def main():
     out = ROOT / "results" / "step4_shift_tolerance"
     out.mkdir(parents=True, exist_ok=True)
     st = load_settings()
-    st["model"]["item_model"] = None
     engine = Engine(**st["model"])
     cal = load_calibration(ROOT / "config" / "calibration.ai_test.json")
     scene = Scene()
@@ -43,9 +42,9 @@ def main():
     roi = cal.roi(w, h)
     cases = [c for c in build_cases(scene, 30, 7) if c[1] == "original"][:9]
     detections = []
-    for group, variant, present, bags in cases:
-        img = scene.compose(present, bags)
-        truth = {s: v == "OCCUPIED" for s, v in scene.truth(present, bags).items()}
+    for group, variant, present in cases:
+        img = scene.compose(present)
+        truth = {s: v == "OCCUPIED" for s, v in scene.truth(present).items()}
         detections.append((engine.persons(img, roi), truth))
     base = cal.seats(w, h)
     back = float(np.mean([s.scale for s in base if s.row == 4]))

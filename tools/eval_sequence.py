@@ -4,7 +4,7 @@ Works on the simulated clip from tools/make_sim_sequence.py and on any real clip
 has a truth file in the same format (start states + list of true changes).
 
 It reports
-  * how long each true change took to show up (arrive, leave, bag left behind, ...),
+  * how long each true change took to show up (arrive, leave, ...),
   * how often the reported state was right, per row, outside a short grace time after
     each true change (the time the logic is allowed to take),
   * every stretch of time a seat was wrong, and every change that went the wrong way,
@@ -35,9 +35,7 @@ from detection.layout import load_calibration  # noqa: E402
 from detection.pipeline import SeatPipeline  # noqa: E402
 from detection.settings import load_settings  # noqa: E402
 
-KIND = {("VACANT", "OCCUPIED"): "person arrives", ("ITEM", "OCCUPIED"): "person arrives (bag was there)",
-        ("OCCUPIED", "VACANT"): "person leaves", ("OCCUPIED", "ITEM"): "person leaves, bag stays",
-        ("VACANT", "ITEM"): "bag appears", ("ITEM", "VACANT"): "bag removed"}
+KIND = {("VACANT", "OCCUPIED"): "person arrives", ("OCCUPIED", "VACANT"): "person leaves"}
 
 
 class Truth:
@@ -72,15 +70,9 @@ class Truth:
 
 def grace_s(logic, row, before, after):
     """Time the logic is allowed to take for this kind of change."""
-    every = logic["item_every_s"]
     if after == "OCCUPIED":
         return logic["occupy_after_s"] + 1.0
-    vacate = logic["vacate_after_s"] + logic["vacate_extra_per_row_s"] * (row - 1) + 1.0
-    if before == "OCCUPIED":
-        return vacate
-    if after == "ITEM":
-        return logic["item_after_s"] + every + 1.0
-    return logic["item_clear_s"] + every + 1.0       # ITEM -> VACANT, or the start of the clip
+    return logic["vacate_after_s"] + logic["vacate_extra_per_row_s"] * (row - 1) + 1.0
 
 
 def main():
@@ -143,9 +135,8 @@ def main():
         if args.save_video:
             vis = draw.draw_layout(frame.copy(), pipe.seats, res.states)
             draw.draw_people(vis, res.persons)
-            draw.draw_items(vis, res.items)
             c = res.counts()
-            draw.hud(vis, [f"t={t:6.1f}s  occupied {c['OCCUPIED']}  item {c['ITEM']}  vacant {c['VACANT']}"
+            draw.hud(vis, [f"t={t:6.1f}s  occupied {c['OCCUPIED']}  vacant {c['VACANT']}"
                            + ("   LAYOUT UNSURE: STATES HELD" if hold else "")])
             if writer is None:
                 writer = cv2.VideoWriter(str(out / "annotated.mp4"), cv2.VideoWriter_fourcc(*"mp4v"),

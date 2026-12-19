@@ -3,7 +3,7 @@
 
 import { HTTP, WS } from './backend.js';
 
-const STATE_NAME = { 0: 'Free', 1: 'Occupied', 2: 'Bag, nobody sitting' };
+const STATE_NAME = { 0: 'Free', 1: 'Occupied' };
 const DETECTOR_TEXT = {
   live: 'Detector live',
   starting: 'Detector starting',
@@ -22,7 +22,7 @@ const $ = (id) => document.getElementById(id);
 
 // ---- state ----
 let layout = null;
-let seats = {};          // id -> 0 | 1 | 2
+let seats = {};          // id -> 0 | 1
 let updated = null;      // ms, or null if the backend never got any state
 let detector = 'offline';
 let connected = false;
@@ -92,13 +92,13 @@ function buildMap() {
 // ---- drawing ----
 function render(changed = []) {
   const known = updated !== null;
-  let free = 0, occ = 0, item = 0;
+  let free = 0, occ = 0;
   for (const [id, el] of Object.entries(seatEls)) {
     const st = known ? seats[id] : undefined;
-    const cls = st === 0 || st === 1 || st === 2 ? `s${st}` : 'su';
+    const cls = st === 0 || st === 1 ? `s${st}` : 'su';
     el.className = `seat ${cls}`;
     el.title = `${id}: ${cls === 'su' ? 'Unknown' : STATE_NAME[st]}`;
-    if (st === 0) free++; else if (st === 1) occ++; else if (st === 2) item++;
+    if (st === 0) free++; else if (st === 1) occ++;
   }
   for (const id of changed) {
     const el = seatEls[id];
@@ -109,7 +109,6 @@ function render(changed = []) {
   }
   $('n-free').textContent = known ? free : '–';
   $('n-occ').textContent = known ? occ : '–';
-  $('n-item').textContent = known ? item : '–';
 
   const isLive = connected && detector === 'live';
   document.querySelector('.room-map').classList.toggle('stale', !isLive);

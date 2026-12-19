@@ -1,23 +1,20 @@
 """Step 6: a scripted, simulated classroom clip with known truth for every frame.
 
-Built from the AI class photo with tools/scene_sim.py (people and bags cut out and
-put back at will). It is NOT real video: people pop in and out of seats instead of
-walking to them, and removed people leave a blurry patch. It exists to test the
-timing logic before a real clip is available.
+Built from the AI class photo with tools/scene_sim.py (people cut out and put back at
+will). It is NOT real video: people pop in and out of seats instead of walking to them,
+and removed people leave a blurry patch. It exists to test the timing logic before a
+real clip is available.
 
 What happens in the clip (seconds):
-    0        13 people seated, a bag on L3-4
+    0        13 people seated
     5-11     5 people arrive one by one
     16, 18   2 people leave
     22-31    somebody walks down the aisle, front to back
     34-46    somebody stands still in the aisle beside row 2
-    38       a bag is put on the desk of R2-1 while its owner sits there
-    48       the owner of R2-1 leaves, the bag stays          -> ITEM
+    48       the owner of R2-1 leaves
     52-72    the light fades to dark and comes back; 2 arrive and 1 leaves in the dark
     76       the camera gets bumped (turns a little) and stays there
     82, 84   1 arrives, 1 leaves
-    88       a bag appears on R4-4                             -> ITEM
-    90       the bag on L3-4 is taken away                     -> VACANT
     96       the owner of R2-1 comes back
     100-107  somebody walks up the aisle, back to front
     112-124  KNOWN HARD CASE: somebody stands at the empty seat L2-3 without sitting
@@ -57,8 +54,6 @@ PEOPLE_EVENTS = [
     (82.0, "enter", 12), (84.0, "leave", 22),
     (96.0, "enter", 15),
 ]
-BAG_EVENTS = [(0.0, "on", "A"), (88.0, "on", "B"), (90.0, "off", "A")]
-EXTRA_BAG = {"seat": "R2-1", "from": 38.0, "to": DURATION, "sprite": "A"}    # a copy of bag A on another desk
 WALKERS = [
     {"from": 22.0, "to": 31.0, "direction": "to_back", "kind": "walker"},
     {"from": 34.0, "to": 46.0, "kind": "stander", "row": 2},
@@ -95,18 +90,8 @@ class Sim:
                 (p.add if action == "enter" else p.discard)(who)
         return frozenset(p)
 
-    def bags(self, t):
-        b = set()
-        for te, action, bag in BAG_EVENTS:
-            if te <= t:
-                (b.add if action == "on" else b.discard)(bag)
-        return frozenset(b)
-
     def truth(self, t):
-        tr = self.scene.truth(self.present(t), self.bags(t))
-        if EXTRA_BAG["from"] <= t < EXTRA_BAG["to"] and tr[EXTRA_BAG["seat"]] == "VACANT":
-            tr[EXTRA_BAG["seat"]] = "ITEM"
-        return tr
+        return self.scene.truth(self.present(t))
 
     def transitions(self):
         """[(t, seat, old, new)] for every true change of a seat."""
@@ -141,15 +126,10 @@ class Sim:
         paste(img, sprite, mask, x - sprite.shape[1] / 2, top)
 
     def frame(self, t):
-        key = (self.present(t), self.bags(t))
+        key = self.present(t)
         if key not in self._base_cache:
-            self._base_cache[key] = self.scene.compose(*key)
+            self._base_cache[key] = self.scene.compose(key)
         img = self._base_cache[key].copy()
-        if EXTRA_BAG["from"] <= t < EXTRA_BAG["to"]:
-            sprite, mask = self.scene.bag_sprite(EXTRA_BAG["sprite"])
-            cell = self.seats[EXTRA_BAG["seat"]].cell
-            cx, cy = cell.mean(axis=0)
-            paste(img, sprite, mask, cx - sprite.shape[1] / 2, cy - sprite.shape[0] + 6)
         for w in WALKERS:
             if not (w["from"] <= t < w["to"]):
                 continue

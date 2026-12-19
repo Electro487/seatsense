@@ -5,9 +5,9 @@ For each processed frame it writes one picture with four panels:
   1. Camera frame            the raw picture
   2. Calibration             the seat cells and anchors (where shoulders of a seated
                              person are expected)
-  3. Detection (this frame)  people (box, skeleton, shoulder point) and bags found in
-                             THIS frame, which seat each person was matched to or why
-                             not, and which seats look taken right now
+  3. Detection (this frame)  people (box, skeleton, shoulder point) found in THIS
+                             frame, which seat each person was matched to or why not,
+                             and which seats look taken right now
   4. Result (smoothed)       the seat states after the timing logic
 
 plus a strip with a seat map and the reasons in text. It also writes panels.mp4 and
@@ -73,9 +73,6 @@ def detection_panel(frame, seats, res):
             cv2.fillPoly(overlay, [np.int32(by_id[sid].cell)], (0, 220, 255))
         elif v is None:
             cv2.fillPoly(overlay, [np.int32(by_id[sid].cell)], (150, 150, 150))
-    if res.item_seats:
-        for sid in res.item_seats:
-            cv2.fillPoly(overlay, [np.int32(by_id[sid].cell)], (255, 0, 255))
     cv2.addWeighted(overlay, 0.35, img, 0.65, 0, img)
     for s in seats:
         cv2.polylines(img, [np.int32(s.cell)], True, (120, 120, 120), 1, cv2.LINE_AA)
@@ -90,11 +87,10 @@ def detection_panel(frame, seats, res):
         else:
             labels[i] = f"#{i} no seat"
     draw.draw_people(img, res.persons, labels)
-    draw.draw_items(img, res.items)
     return img
 
 
-def seat_map(layout, states, present, item_seats, w, h):
+def seat_map(layout, states, present, w, h):
     """Schematic map: back row at the top, front (camera) at the bottom."""
     img = np.full((h, w, 3), BG, np.uint8)
     cols, rows, per = layout.data["columns"], layout.data["rows"], layout.data["seats_per_bench"]
@@ -113,8 +109,6 @@ def seat_map(layout, states, present, item_seats, w, h):
                 cv2.rectangle(img, (x, y0), (x + sw, y0 + rh), color, -1)
                 if present.get(sid) is True:
                     cv2.rectangle(img, (x, y0), (x + sw, y0 + rh), (0, 220, 255), 2)
-                if item_seats and sid in item_seats:
-                    cv2.rectangle(img, (x + 2, y0 + 2), (x + sw - 2, y0 + rh - 2), (255, 0, 255), 2)
                 cv2.putText(img, sid, (x + 3, y0 + rh // 2 + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.36, (0, 0, 0), 1, cv2.LINE_AA)
     cv2.putText(img, "back of room", (pad, 15), cv2.FONT_HERSHEY_SIMPLEX, 0.4, GREY, 1, cv2.LINE_AA)
     cv2.putText(img, "front / camera", (pad, h - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.4, GREY, 1, cv2.LINE_AA)
@@ -224,13 +218,11 @@ def main():
         # ---- the four panels
         p1 = title(frame.copy(), f"1. Camera frame   t={t:.1f}s")
         p2 = title(draw.draw_layout(frame.copy(), pipe.seats), "2. Calibration (seat cells + shoulder anchors)")
-        p3 = title(detection_panel(frame, pipe.seats, res),
-                   f"3. Detection in this frame: {len(res.persons)} people, {len(res.items)} bags"
-                   + ("" if res.item_seats is not None else " (bag model not run)"))
+        p3 = title(detection_panel(frame, pipe.seats, res), f"3. Detection in this frame: {len(res.persons)} people")
         p4 = draw.draw_layout(frame.copy(), pipe.seats, res.states)
         draw.draw_people(p4, res.persons)
         c = res.counts()
-        p4 = title(p4, f"4. Result: occupied {c['OCCUPIED']}  bag {c['ITEM']}  free {c['VACANT']}"
+        p4 = title(p4, f"4. Result: occupied {c['OCCUPIED']}  free {c['VACANT']}"
                    + ("   HELD (camera unsure)" if hold else ""))
         h, w = frame.shape[:2]
         pw, ph = int(w * args.scale), int(h * args.scale)
@@ -239,7 +231,7 @@ def main():
 
         # ---- bottom strip: seat map + reasons
         sh = 260
-        smap = seat_map(cal.layout, res.states, res.present, res.item_seats, pw, sh)
+        smap = seat_map(cal.layout, res.states, res.present, pw, sh)
         lines = [("People in this frame:", WHITE)]
         for k, info in enumerate(res.infos):
             if info.seat and not info.reject:
@@ -248,13 +240,11 @@ def main():
                               + ("  moving, not counted yet" if info.moving else ""), (0, 220, 255)))
             else:
                 lines.append((f"  #{k}: no seat  ({info.reject or 'too far from every seat'})", GREY))
-        if res.item_seats:
-            lines.append((f"Bags on: {', '.join(res.item_seats)}", (255, 0, 255)))
         lines.append(("Changes so far:", WHITE))
         lines += [(txt, (120, 220, 120)) for _, txt in recent[-5:]] or [("  none yet", GREY)]
         strip = np.hstack([smap, text_panel(lines, pw, sh)])
-        legend = text_panel([("Panel 3: yellow seat = a person sits there in THIS frame, grey = view blocked or person moving, "
-                              "magenta = bag.  Panel 4 / map: green free, red occupied, orange bag.", GREY)], 2 * pw, 30)
+        legend = text_panel([("Panel 3: yellow seat = a person sits there in THIS frame, grey = view blocked or person moving.  "
+                              "Panel 4 / map: green free, red occupied.", GREY)], 2 * pw, 30)
         sheet = np.vstack([grid, strip, legend])
 
         name = f"frame_{n:05d}.jpg"

@@ -23,8 +23,8 @@ from _net import Viewer  # noqa: E402
 
 from detection.transport import ws_base  # noqa: E402
 
-MARK = {0: ".", 1: "#", 2: "B"}
-NAME = {0: "VACANT", 1: "OCCUPIED", 2: "ITEM"}
+MARK = {0: ".", 1: "#"}
+NAME = {0: "VACANT", 1: "OCCUPIED"}
 
 
 def seat_map(seats: dict) -> str:
@@ -35,7 +35,7 @@ def seat_map(seats: dict) -> str:
         left = "".join(MARK[seats[f"L{r}-{p}"]] for p in range(1, 5) if f"L{r}-{p}" in seats)
         right = "".join(MARK[seats[f"R{r}-{p}"]] for p in range(1, 5) if f"R{r}-{p}" in seats)
         lines.append(f"   row {r}   {left}   {right}")
-    return "\n".join(lines) + "\n           (camera)        # occupied   B bag   . vacant"
+    return "\n".join(lines) + "\n           (camera)        # occupied   . vacant"
 
 
 def main():
@@ -49,8 +49,8 @@ def main():
         stamp = time.strftime("%H:%M:%S", time.localtime(now))
         kind = p.get("type")
         if kind == "snapshot":
-            c = {k: sum(1 for v in p["seats"].values() if v == k) for k in (0, 1, 2)}
-            print(f"[{stamp}] connected: detector {p['detector']}, occupied {c[1]}, bag {c[2]}, vacant {c[0]}  ({size} bytes)")
+            c = {k: sum(1 for v in p["seats"].values() if v == k) for k in (0, 1)}
+            print(f"[{stamp}] connected: detector {p['detector']}, occupied {c[1]}, vacant {c[0]}  ({size} bytes)")
             print(seat_map(p["seats"]))
         elif kind == "delta":
             age = now * 1000 - p["ts"]

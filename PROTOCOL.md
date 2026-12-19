@@ -27,9 +27,8 @@ All packets are JSON text messages. Times (`ts`, `updated`) are milliseconds sin
 
   | code | name       | meaning                         |
   |------|------------|---------------------------------|
-  | 0    | `VACANT`   | nobody there, no bag            |
+  | 0    | `VACANT`   | nobody there                    |
   | 1    | `OCCUPIED` | a person sits there             |
-  | 2    | `ITEM`     | a bag is there, nobody sits     |
 
 ## Two rooms
 
@@ -172,12 +171,11 @@ What the backend does with it:
   The seat states are kept as last known.
 
 Why the detector waits before sending its states: a newly started detector has every
-seat at `VACANT` and needs 2 s of watching to see a person and 5 s to see a bag. If it
-sent its states at once, viewers would see every occupied seat go empty for a few
-seconds after each restart (measured: 27 seats wrong for up to 6 s,
-`results/step8_restart/summary.json`). So it reports `starting` and sends its first
-snapshot after 6 s of watching (`occupy_after_s`, and `item_after_s` + `item_every_s`,
-in `detection/settings.py`).
+seat at `VACANT` and needs 2 s of watching to see a person. If it sent its states at
+once, viewers would see every occupied seat go empty for a few seconds after each
+restart (measured: 27 seats wrong for up to 6 s, `results/step8_restart/summary.json`).
+So it reports `starting` and sends its first snapshot after that watching period
+(`occupy_after_s` in `detection/settings.py`).
 
 ## Close codes
 
@@ -203,8 +201,7 @@ added without raising it, which is why clients must ignore what they do not know
   to the server and back; measure it with `tools/measure_latency.py --url ...`.
 - From something happening in the room to a viewer, almost all the delay is the seat
   logic's deliberate waiting, which stops seats from flickering: a person arriving
-  about 2 s, a person leaving 4.5–5.5 s, a bag about 5 s
-  (`results/step8_e2e/summary.json`).
+  about 2 s, a person leaving 4.5–5.5 s (`results/step8_e2e/summary.json`).
 
 ## Tools
 

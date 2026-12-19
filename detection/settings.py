@@ -20,13 +20,6 @@ DEFAULTS = {
         "person_model_cpu": "yolo26s-pose.pt",   # used automatically when there is no GPU (about 0.3 s per frame)
         "person_imgsz": 1280,                    # 640 misses the back row, 960 loses it when the picture is soft
         "person_conf": 0.20,
-        # Bag detector, chosen in step 5 (results/step5_bag_models): 22/22 small bags in the
-        # test variants and the real bag in 6/6 photos at this threshold, no false bags.
-        "item_model": "yolo26l.pt",
-        "item_model_cpu": "yolo26s.pt",          # without a GPU (the large one takes about 0.8 s per check there)
-        "item_imgsz": 1280,
-        "item_conf": 0.15,                       # bags score low: at 0.25 three of 22 are lost
-        "item_classes": ["backpack", "handbag", "suitcase"],
     },
     "pipeline": {
         "crop": True,                            # run the models on the seat area only (faster, slightly sharper)
@@ -46,9 +39,6 @@ DEFAULTS = {
         "occupy_after_s": 2.0,           # a person must be seen this long before the seat turns OCCUPIED
         "vacate_after_s": 4.0,           # nobody seen this long before it stops being OCCUPIED (front row)
         "vacate_extra_per_row_s": 0.5,   # added per row further back
-        "item_after_s": 5.0,             # a bag must be seen this long before the seat can turn ITEM
-        "item_clear_s": 5.0,
-        "item_every_s": 1.0,             # how often the bag detector runs (bags do not move)
     },
     # Camera-moved check while the detector runs (detection/align.py: AutoAligner).
     "align": {

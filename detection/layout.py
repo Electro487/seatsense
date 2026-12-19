@@ -12,8 +12,7 @@ Calibration stores, for every bench, the four corners of its desk top (normalise
 
 * the desk is split into 4 seat cells with a perspective-correct split,
 * each seat gets an ANCHOR: the place in the picture where the shoulders of a person
-  sitting there appear (behind the far desk edge, and a bit up),
-* each seat gets an ITEM ZONE: where a bag left on that seat or its desk would appear.
+  sitting there appear (behind the far desk edge, and a bit up).
 
 Naming: the FAR edge of a desk is the one next to the students (upper in the picture),
 the NEAR edge is the one towards the camera. Corners are stored far-left, far-right,
@@ -34,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LAYOUT_PATH = ROOT / "config" / "layout.json"
 CALIBRATION_PATH = ROOT / "config" / "calibration.json"
 
-STATES = ("VACANT", "OCCUPIED", "ITEM")  # packet codes 0, 1, 2
+STATES = ("VACANT", "OCCUPIED")  # packet codes 0, 1
 
 # How far the shoulders of a seated person are from the far desk edge:
 #   back: behind the far edge, in units of the desk depth (along the desk plane)
@@ -103,7 +102,7 @@ def make_layout(room_id="classroom-1", room_name="Class Room", columns=("L", "R"
             f"pos: 1..{per_bench} from picture-left to picture-right along the bench.",
             "The order of 'seats' is fixed: a seat's index in this list never changes.",
         ],
-        "states": {"0": "VACANT", "1": "OCCUPIED", "2": "ITEM"},
+        "states": {"0": "VACANT", "1": "OCCUPIED"},
         "columns": list(columns),
         "rows": rows,
         "seats_per_bench": per_bench,
@@ -155,13 +154,12 @@ class SeatGeom:
     far_center: np.ndarray  # (2,) px: middle of the seat's far desk edge
     anchor: np.ndarray      # (2,) px: where a seated person's shoulders appear
     scale: float            # seat width in px (local size unit for all thresholds)
-    zone: np.ndarray        # (N, 2) px: where a bag left on this seat appears
     visible: bool           # False if the anchor is outside or at the edge of the frame
     learned: bool = False   # anchor came from real observations, not from the rule
 
 
 def seat_geometry(quad_px, n_seats, rule, up=(0.0, -1.0)):
-    """Split one desk quad into seats. Returns a list of dicts (cell, far_center, anchor, scale, zone)."""
+    """Split one desk quad into seats. Returns a list of dicts (cell, far_center, anchor, scale)."""
     H = desk_homography(quad_px)
     up = np.asarray(up, dtype=float)
     out = []
@@ -172,10 +170,7 @@ def seat_geometry(quad_px, n_seats, rule, up=(0.0, -1.0)):
         scale = float(np.linalg.norm(cell[1] - cell[0]))
         behind = warp(H, [[um, -rule["back"]], [u0, -rule["back"]], [u1, -rule["back"]]])
         anchor = behind[0] + up * rule["up"] * scale
-        # Bag zone: the desk cell, extended back and up to the shoulder line.
-        top = behind[1:] + up * rule["up"] * scale
-        zone = np.array([top[0], top[1], cell[1], cell[2], cell[3], cell[0]])
-        out.append({"cell": cell, "far_center": far_c, "anchor": anchor, "scale": scale, "zone": zone})
+        out.append({"cell": cell, "far_center": far_c, "anchor": anchor, "scale": scale})
     return out
 
 
@@ -221,12 +216,11 @@ class Calibration:
                 if learned:
                     shift = warp(view, self.anchor_overrides[sid][None] * size)[0] - g["anchor"]
                     g["anchor"] = g["anchor"] + shift
-                    g["zone"][:2] = g["zone"][:2] + shift
                 ax, ay = g["anchor"]
                 m = self.edge_margin * w
                 visible = (m <= ax <= w - m) and (m <= ay <= h - m)
                 geoms[sid] = SeatGeom(sid, meta["bench"], meta["column"], meta["row"], meta["pos"],
-                                      g["cell"], g["far_center"], g["anchor"], g["scale"], g["zone"],
+                                      g["cell"], g["far_center"], g["anchor"], g["scale"],
                                       bool(visible), learned)
         out = [geoms[s] for s in self.layout.seat_ids]
         self._cache[key] = out
@@ -237,7 +231,7 @@ class Calibration:
         seats = self.seats(w, h)
         xs1, ys1, xs2, ys2 = [], [], [], []
         for s in seats:
-            pts = np.vstack([s.zone, s.anchor[None]])
+            pts = np.vstack([s.cell, s.anchor[None]])
             xs1.append(pts[:, 0].min() - pad[0] * s.scale)
             ys1.append(pts[:, 1].min() - pad[1] * s.scale)
             xs2.append(pts[:, 0].max() + pad[2] * s.scale)

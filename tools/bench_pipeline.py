@@ -1,7 +1,7 @@
 """Step 7: speed of the detector, measured on this machine.
 
 Part A, no stream: milliseconds per stage on one test frame (people model, seat
-logic, bag model) and the frame rate that allows.
+logic) and the frame rate that allows.
 
 Part B, live: a stand-in phone (tools/mjpeg_sim_server.py, its own process) sends the
 simulated clip as a 30 fps MJPEG stream; the real detector loop reads it. Measured:
@@ -70,16 +70,11 @@ def stage_timing(st, n=120, device=None):
     for i in range(5):
         pipe.process(frame, i * 0.1)
     rows = [pipe.process(frame, 1.0 + i * 0.1).ms for i in range(n)]
-    with_items = [r for r in rows if r["items"] > 0]
-    without = [r for r in rows if r["items"] == 0]
     med = lambda xs: round(statistics.median(xs), 1) if xs else None
-    total = med([r["total"] for r in without])
+    total = med([r["total"] for r in rows])
     return {"machine_probe_ms": machine_probe(), "device": str(engine.device), "person_model": engine.person_model,
-            "bag_model": engine.item_model, "frames": n,
-            "people_ms": med([r["persons"] for r in rows]), "seat_logic_ms": med([r["logic"] for r in rows]),
-            "bag_ms_when_it_runs": med([r["items"] for r in with_items]),
-            "total_ms_normal_frame": total, "total_ms_frame_with_bag_check": med([r["total"] for r in with_items]),
-            "max_fps": round(1000.0 / total, 1) if total else None}
+            "frames": n, "people_ms": med([r["persons"] for r in rows]), "seat_logic_ms": med([r["logic"] for r in rows]),
+            "total_ms_normal_frame": total, "max_fps": round(1000.0 / total, 1) if total else None}
 
 
 def live_run(st, max_fps, port, send_fps, seconds=None):
@@ -93,7 +88,6 @@ def live_run(st, max_fps, port, send_fps, seconds=None):
     roi = cal.roi(warm.shape[1], warm.shape[0], tuple(st["pipeline"]["crop_pad"]))
     for _ in range(3):
         engine.persons(warm, roi)
-        engine.items(warm, roi)
     server = subprocess.Popen([sys.executable, str(ROOT / "tools" / "mjpeg_sim_server.py"), "--port", str(port),
                                "--fps", str(send_fps)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try:
@@ -124,14 +118,13 @@ def live_run(st, max_fps, port, send_fps, seconds=None):
                        "delay_s": None if hit is None else round(hit[0] - (t0 + tr["t"]), 2)})
     group = {}
     for d in delays:
-        key = "person arrives" if d["to"] == "OCCUPIED" else "person leaves" if d["from"] == "OCCUPIED" else "bag appears / removed"
+        key = "person arrives" if d["to"] == "OCCUPIED" else "person leaves"
         group.setdefault(key, []).append(d["delay_s"])
     table = {k: {"count": len(v), "missed": sum(x is None for x in v),
                  "median_s": round(statistics.median([x for x in v if x is not None]), 2) if any(x is not None for x in v) else None,
                  "max_s": max([x for x in v if x is not None], default=None)} for k, v in group.items()}
     wrong = [c for c in changes if (c[2], c[3]) not in {(tr["seat"], tr["to"]) for tr in truth["transitions"]}
-             and not (c[3] == "OCCUPIED" and truth["start"][c[2]] == "OCCUPIED")
-             and not (c[3] == "ITEM" and truth["start"][c[2]] == "ITEM")]
+             and not (c[3] == "OCCUPIED" and truth["start"][c[2]] == "OCCUPIED")]
     out = {"machine_probe_ms": [probe_before, machine_probe()], "max_fps_setting": max_fps, "stream_sent_fps": send_fps,
            "stream_received_fps": round(received["frames"] / max(1e-6, received["seconds"]), 1),
            "stream_longest_gap_ms": round(received["gap"] * 1000),

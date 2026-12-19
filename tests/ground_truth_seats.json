@@ -1,8 +1,9 @@
 {
  "_about": [
   "True state of every seat in the test images, labelled by eye with config/calibration.ai_test.json drawn on top.",
-  "AI image: 25 OCCUPIED, 2 ITEM (bags on L3-4 and R4-4), 5 VACANT (R1-4, R2-2, R3-1, R3-3, R4-1).",
+  "AI image: 23 OCCUPIED, 7 VACANT (R1-4, R2-2, R3-1, R3-3, R4-1, L3-4, R4-4).",
   "R1-4 lies outside the picture, so it is labelled VACANT (nothing visible there).",
+  "L3-4 and R4-4 only ever had a bag on them, nobody sitting, so they are VACANT (no person).",
   "The two people on bench R3 and the two on R4 sit between seat positions in this AI picture; they are labelled with the seat their body is closest to."
  ],
  "images": {
@@ -20,7 +21,7 @@
     "L3-1": "OCCUPIED",
     "L3-2": "OCCUPIED",
     "L3-3": "OCCUPIED",
-    "L3-4": "ITEM",
+    "L3-4": "VACANT",
     "L4-1": "OCCUPIED",
     "L4-2": "OCCUPIED",
     "L4-3": "OCCUPIED",
@@ -40,7 +41,7 @@
     "R4-1": "VACANT",
     "R4-2": "OCCUPIED",
     "R4-3": "OCCUPIED",
-    "R4-4": "ITEM"
+    "R4-4": "VACANT"
    },
    "person_seat": {
     "0": "L4-1",
@@ -68,10 +69,6 @@
     "22": "R1-1",
     "23": "R1-2",
     "24": "R1-3"
-   },
-   "bag_seat": {
-    "A": "L3-4",
-    "B": "R4-4"
    }
   }
  }

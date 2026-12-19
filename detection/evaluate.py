@@ -6,14 +6,14 @@ from pathlib import Path
 
 import numpy as np
 
-from detection.engine import ROOT, Item, Person, box_iou
+from detection.engine import ROOT, Person
 from detection.hungarian import linear_sum_assignment
 from detection.people import reference_point
 
 GT_PATH = ROOT / "tests" / "ground_truth.json"
 GT_SEATS_PATH = ROOT / "tests" / "ground_truth_seats.json"
 
-STATE_NAMES = ("VACANT", "OCCUPIED", "ITEM")
+STATE_NAMES = ("VACANT", "OCCUPIED")
 
 
 def load_ground_truth(path=GT_PATH) -> dict:
@@ -61,31 +61,10 @@ def score_people(persons: list[Person], gt: dict, gate: float = 0.5) -> dict:
     }
 
 
-def score_bags(items: list[Item], gt: dict, iou_thr: float = 0.3) -> dict:
-    gts = gt.get("bags", [])
-    used, found = set(), []
-    for g in gts:
-        best, best_iou = None, iou_thr
-        for i, it in enumerate(items):
-            if i in used:
-                continue
-            v = box_iou(it.box, g["box"])
-            if v >= best_iou:
-                best, best_iou = i, v
-        if best is not None:
-            used.add(best)
-            found.append(g["id"])
-    return {
-        "gt": len(gts), "found": len(found),
-        "missed": [g["id"] for g in gts if g["id"] not in found],
-        "false": [i for i in range(len(items)) if i not in used],
-    }
-
-
 def score_seats(pred: dict, truth: dict, layout_seats: list[dict]) -> dict:
     """Compare predicted seat states with ground truth.
 
-    pred / truth: {seat_id: "VACANT" | "OCCUPIED" | "ITEM"}.
+    pred / truth: {seat_id: "VACANT" | "OCCUPIED"}.
     Returns overall accuracy, per-row and per-bench numbers and the list of errors.
     """
     per_row, per_bench, errors = {}, {}, []

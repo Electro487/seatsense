@@ -80,7 +80,7 @@ def test_connect_sends_states_then_status_in_order():
         assert pub.wait_connected(5), logs
         assert wait(lambda: rec.kinds() == ["status:starting"]), rec.kinds()     # never "live" before the states
         state = {s: 0 for s in SEATS}
-        state.update({"L1-1": 1, "R4-4": 2})
+        state.update({"L1-1": 1, "R4-4": 1})
         pub.set_snapshot(state, 1000)
         pub.set_status("live")
         pub.set_status("live")                                                   # unchanged: nothing is sent
@@ -88,7 +88,7 @@ def test_connect_sends_states_then_status_in_order():
         want = ["status:starting", "delta", "status:live", "delta"]
         assert wait(lambda: rec.kinds() == want), rec.kinds()
         assert wait(lambda: pub.sent == 3), pub.sent                             # snapshot, live, delta: no 2nd live
-        assert rec.packets[2]["changes"] == {"L1-1": 1, "R4-4": 2} and rec.packets[4]["changes"] == {"L1-2": 1}
+        assert rec.packets[2]["changes"] == {"L1-1": 1, "R4-4": 1} and rec.packets[4]["changes"] == {"L1-2": 1}
         pub.close()
         assert wait(lambda: rec.kinds()[-1:] == ["status:offline"]), rec.kinds()
         assert rec.v.gaps == 0
@@ -128,7 +128,7 @@ def test_changes_during_an_outage_arrive_after_reconnect():
         assert pub.wait_connected(5)
         be.stop()
         assert wait(lambda: not pub.connected, 5), "sender did not notice the backend going away"
-        for seat, code in (("L2-2", 1), ("R3-4", 2), ("L4-1", 1)):
+        for seat, code in (("L2-2", 1), ("R3-4", 1), ("L4-1", 1)):
             state[seat] = code
             pub.send_changes({seat: code}, int(time.time() * 1000))
         be.start()

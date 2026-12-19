@@ -10,8 +10,6 @@
   --free-bg: #e3f5ea;
   --occ: #d64545;
   --occ-bg: #fbe4e4;
-  --item: #c98a00;
-  --item-bg: #fdf1d3;
   --unk: #9aa4b1;
   --unk-bg: #eef0f3;
 
@@ -35,8 +33,6 @@
     --free-bg: #173826;
     --occ: #ef6b6b;
     --occ-bg: #3f1d1f;
-    --item: #e5ad2f;
-    --item-bg: #3b2f12;
     --unk: #6f7a87;
     --unk-bg: #262c34;
 
@@ -59,8 +55,6 @@
   --free-bg: #173826;
   --occ: #ef6b6b;
   --occ-bg: #3f1d1f;
-  --item: #e5ad2f;
-  --item-bg: #3b2f12;
   --unk: #6f7a87;
   --unk-bg: #262c34;
   --ok: #45c47c;
@@ -138,7 +132,6 @@ h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.01em; }
 }
 .stat.free { border-left-color: var(--free); }
 .stat.occ { border-left-color: var(--occ); }
-.stat.item { border-left-color: var(--item); }
 .stat .num { font-size: 1.8rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .stat .lbl { color: var(--muted); font-size: 0.85rem; }
 
@@ -228,7 +221,6 @@ h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.01em; }
 }
 .seat.s0 { border-color: var(--free); background: var(--free-bg); }
 .seat.s1 { border-color: var(--occ); background: var(--occ-bg); }
-.seat.s2 { border-color: var(--item); background: var(--item-bg); }
 .seat.su { border-style: dashed; }
 
 .seat.flash { animation: flash 1.2s ease-out; }
@@ -254,7 +246,6 @@ h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.01em; }
 }
 .sw.s0 { border-color: var(--free); background: var(--free-bg); }
 .sw.s1 { border-color: var(--occ); background: var(--occ-bg); }
-.sw.s2 { border-color: var(--item); background: var(--item-bg); }
 .sw.su { border-color: var(--unk); background: var(--unk-bg); border-style: dashed; }
 .updated { margin: 0; }
 

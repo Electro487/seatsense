@@ -80,7 +80,7 @@ def test_http_endpoints():
         assert h["status"] == "ok" and h["seats"] == 32 and h["detector"] == "offline" and h["token_configured"]
         assert c.get("/").json()["service"] == "seat-backend"
         lay = c.get("/api/layout").json()
-        assert len(lay["seats"]) == 32 and lay["seats"][0]["id"] == "L1-1" and lay["states"] == {"0": "VACANT", "1": "OCCUPIED", "2": "ITEM"}
+        assert len(lay["seats"]) == 32 and lay["seats"][0]["id"] == "L1-1" and lay["states"] == {"0": "VACANT", "1": "OCCUPIED"}
         snap = c.get("/api/seats").json()
         assert snap["type"] == "snapshot" and len(snap["seats"]) == 32 and set(snap["seats"].values()) == {0}
 
@@ -132,11 +132,11 @@ def test_changes_reach_viewers_as_small_packets_in_order():
         with c.websocket_connect("/ws/seats") as v:
             v.receive_json()
             with detector(c) as d:
-                d.send_json({"type": "snapshot", "ts": 1000, "seats": full({"L1-1": 1, "R4-4": 2})})
+                d.send_json({"type": "snapshot", "ts": 1000, "seats": full({"L1-1": 1, "R4-4": 1})})
                 d.send_json({"type": "status", "state": "live"})
                 # connecting alone announces nothing: first the states, then the detector's own status
                 p = v.receive_json()
-                assert p == {"type": "delta", "seq": 1, "ts": 1000, "changes": {"L1-1": 1, "R4-4": 2}}, p
+                assert p == {"type": "delta", "seq": 1, "ts": 1000, "changes": {"L1-1": 1, "R4-4": 1}}, p
                 p = v.receive_json()
                 assert p["type"] == "status" and p["detector"] == "live", p
                 d.send_json({"type": "delta", "ts": 2000, "changes": {"L2-3": 1}})
@@ -153,7 +153,7 @@ def test_changes_reach_viewers_as_small_packets_in_order():
                 with c.websocket_connect("/ws/seats") as late:
                     snap = late.receive_json()
                     assert snap["seq"] == 3 and snap["detector"] == "live" and snap["updated"] == 3000
-                    assert snap["seats"]["L1-1"] == 1 and snap["seats"]["R4-4"] == 2 and snap["seats"]["L2-3"] == 0
+                    assert snap["seats"]["L1-1"] == 1 and snap["seats"]["R4-4"] == 1 and snap["seats"]["L2-3"] == 0
                     d.send_json({"type": "delta", "ts": 4000, "changes": {"L4-4": 1}})
                     assert late.receive_json()["seq"] == 4 and v.receive_json()["seq"] == 4
 
@@ -211,15 +211,15 @@ def test_restarted_detector_keeps_the_last_states_until_it_has_its_own():
         with c.websocket_connect("/ws/seats") as v:
             v.receive_json()
             with detector(c) as d:
-                d.send_json({"type": "snapshot", "ts": 10, "seats": full({"L1-1": 1, "L1-2": 2})})
+                d.send_json({"type": "snapshot", "ts": 10, "seats": full({"L1-1": 1, "L1-2": 1})})
                 d.send_json({"type": "status", "state": "live"})
                 v.receive_json(), v.receive_json()
             assert v.receive_json()["detector"] == "offline"
             with detector(c, status="starting") as d:                  # restarted: states not settled yet
                 assert v.receive_json()["detector"] == "starting"
                 snap = c.get("/api/seats").json()
-                assert snap["detector"] == "starting" and snap["seats"]["L1-1"] == 1 and snap["seats"]["L1-2"] == 2
-                d.send_json({"type": "snapshot", "ts": 20, "seats": full({"L1-1": 1, "L1-2": 2})})
+                assert snap["detector"] == "starting" and snap["seats"]["L1-1"] == 1 and snap["seats"]["L1-2"] == 1
+                d.send_json({"type": "snapshot", "ts": 20, "seats": full({"L1-1": 1, "L1-2": 1})})
                 d.send_json({"type": "status", "state": "live"})
                 p = v.receive_json()                                   # same states: no change packet at all
                 assert p["type"] == "status" and p["detector"] == "live", p
@@ -237,12 +237,12 @@ def test_a_new_detector_connection_replaces_the_old_one():
             time.sleep(0.2)
             assert c.get("/api/seats").json()["seats"]["L3-3"] == 1
             with detector(c) as second:
-                second.send_json({"type": "delta", "ts": 9, "changes": {"L3-3": 2}})
+                second.send_json({"type": "delta", "ts": 9, "changes": {"L3-3": 0}})
                 time.sleep(0.2)
-                assert c.get("/api/seats").json()["seats"]["L3-3"] == 2
+                assert c.get("/api/seats").json()["seats"]["L3-3"] == 0
                 assert c.get("/health").json()["detector"] == "live"   # status carries over until the new one reports
                 assert closed_with(first) == 4000                      # the server closed the old one
-                assert c.get("/api/seats").json()["seats"]["L3-3"] == 2
+                assert c.get("/api/seats").json()["seats"]["L3-3"] == 0
                 assert c.get("/health").json()["detector"] == "live"   # the old one going away must not mark it offline
 
 
@@ -328,11 +328,11 @@ def test_a_detector_for_the_other_room_switches_the_backend():
                     assert len(snap["seats"]) == 30 and snap["updated"] is None and snap["detector"] == "offline"
                     assert c.get("/api/layout").json()["seats_per_bench"] == 3
                     assert closed_with(d4) == 4000                 # the old room's detector was replaced
-                    d3.send_json({"type": "delta", "changes": {"L5-3": 2}})
+                    d3.send_json({"type": "delta", "changes": {"L5-3": 1}})
                     d3.send_json({"type": "delta", "changes": {"L2-4": 1}})   # a seat only the 4-seat room has
                     assert d3.receive_json()["type"] == "error"
                     delta = v.receive_json()
-                    assert delta["type"] == "delta" and delta["changes"] == {"L5-3": 2} and delta["seq"] == snap["seq"] + 1
+                    assert delta["type"] == "delta" and delta["changes"] == {"L5-3": 1} and delta["seq"] == snap["seq"] + 1
         with c.websocket_connect("/ws/detector", headers=AUTH) as bad:  # unknown rooms are still refused
             bad.send_json({"type": "hello", "v": 1, "room": "another-room"})
             assert bad.receive_json()["type"] == "error" and closed_with(bad) == 1008

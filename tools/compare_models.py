@@ -116,7 +116,7 @@ def main():
     for model in args.models:
         for size in args.sizes:
             try:
-                engine = Engine(person_model=model, person_imgsz=size, person_conf=args.confs[0], item_model=None)
+                engine = Engine(person_model=model, person_imgsz=size, person_conf=args.confs[0])
             except Exception as e:  # e.g. weights not available
                 print(f"SKIP {model}: {type(e).__name__}: {str(e)[:80]}")
                 break
@@ -127,7 +127,7 @@ def main():
                     r.update(model=model, imgsz=size, crop=crop, conf=conf,
                              ms_gpu=round(time_engine(engine, img, roi if crop else None), 1))
                     if args.cpu:
-                        cpu = Engine(person_model=model, person_imgsz=size, person_conf=conf, item_model=None, device="cpu")
+                        cpu = Engine(person_model=model, person_imgsz=size, person_conf=conf, device="cpu")
                         r["ms_cpu"] = round(time_engine(cpu, img, roi if crop else None, warm=1, runs=4), 1)
                     rows.append(r)
                     pr = " ".join(f"{k[-1]}:{v['found']}/{v['gt']}" for k, v in r["per_row"].items())

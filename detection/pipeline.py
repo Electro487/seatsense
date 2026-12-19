@@ -1,9 +1,9 @@
 """One frame in, seat states out.
 
-    engine (pose + bag models)  ->  people, bags
-    assign                      ->  who is on which seat, which seats have a bag
+    engine     ->  people
+    assign                      ->  who is on which seat
     tracker                     ->  who is moving (walking past)
-    state                       ->  VACANT / OCCUPIED / ITEM per seat, smoothed over time
+    state                       ->  VACANT / OCCUPIED per seat, smoothed over time
 
 Use process(frame, t) for video and streams, settle(frame) for a single still picture.
 """
@@ -12,7 +12,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, field
 
-from detection.assign import assign_items, assign_people, blocked_seats
+from detection.assign import assign_people, blocked_seats
 from detection.engine import Engine
 from detection.layout import Calibration
 from detection.people import merge_same_person
@@ -26,15 +26,13 @@ class FrameResult:
     t: float
     persons: list
     infos: list                  # PersonInfo per person (seat, distance, why rejected)
-    items: list                  # bags found in this frame ([] if the bag model did not run)
     present: dict                # seat -> True / False / None (view blocked or person moving)
-    item_seats: dict | None      # seat -> confidence, or None if the bag model did not run
-    states: dict                 # seat -> "VACANT" | "OCCUPIED" | "ITEM"
+    states: dict                 # seat -> "VACANT" | "OCCUPIED"
     changes: list                # [(seat, new state)] caused by this frame
     ms: dict = field(default_factory=dict)
 
     def counts(self) -> dict:
-        out = {"VACANT": 0, "OCCUPIED": 0, "ITEM": 0}
+        out = {"VACANT": 0, "OCCUPIED": 0}
         for v in self.states.values():
             out[v] += 1
         return out
@@ -54,7 +52,6 @@ class SeatPipeline:
         self.seats = []
         self.roi = None
         self._size = None
-        self._last_item_t = None
         self._warned = False
 
     # ------------------------------------------------------------------ setup
@@ -77,7 +74,7 @@ class SeatPipeline:
                 self.log(f"[calibration] WARNING: {msg}")
 
     # ------------------------------------------------------------------ one frame
-    def _observe(self, frame, t, run_items: bool, use_motion: bool):
+    def _observe(self, frame, t, use_motion: bool):
         self._prepare(frame)
         t0 = time.perf_counter()
         persons = merge_same_person(self.engine.persons(frame, self.roi))
@@ -98,15 +95,9 @@ class SeatPipeline:
             if present[sid] is False:
                 present[sid] = None
         t2 = time.perf_counter()
-        items, item_seats = [], None
-        if run_items and self.engine.item_net is not None:
-            items = self.engine.items(frame, self.roi)
-            item_seats = assign_items(items, self.seats, persons, infos)
-            self._last_item_t = t
-        t3 = time.perf_counter()
         ms = {"persons": round((t1 - t0) * 1000, 1), "logic": round((t2 - t1) * 1000, 1),
-              "items": round((t3 - t2) * 1000, 1), "total": round((t3 - t0) * 1000, 1)}
-        return persons, infos, items, present, item_seats, ms
+              "total": round((t2 - t0) * 1000, 1)}
+        return persons, infos, present, ms
 
     def process(self, frame, t: float | None = None, hold: bool = False) -> FrameResult:
         """Video / stream: feed frames in time order. t is in seconds (default: the clock).
@@ -115,20 +106,16 @@ class SeatPipeline:
         People are still detected, but no seat state changes on this frame.
         """
         t = time.monotonic() if t is None else float(t)
-        every = self.settings.get("logic", {}).get("item_every_s", 1.0)
-        run_items = (self._last_item_t is None or t - self._last_item_t >= every) and not hold
-        persons, infos, items, present, item_seats, ms = self._observe(frame, t, run_items, use_motion=True)
-        item_obs = None if item_seats is None else {s: True for s in item_seats}
+        persons, infos, present, ms = self._observe(frame, t, use_motion=True)
         if hold:
-            present, item_obs = {s: None for s in present}, None
-        changes = self.states.update(t, present, item_obs)
-        return FrameResult(t, persons, infos, items, present, item_seats, self.states.snapshot(), changes, ms)
+            present = {s: None for s in present}
+        changes = self.states.update(t, present)
+        return FrameResult(t, persons, infos, present, self.states.snapshot(), changes, ms)
 
     def settle(self, frame) -> FrameResult:
         """A single still picture: what is seen is taken as the state straight away."""
-        persons, infos, items, present, item_seats, ms = self._observe(frame, 0.0, True, use_motion=False)
-        item_obs = None if item_seats is None else {s: True for s in item_seats}
+        persons, infos, present, ms = self._observe(frame, 0.0, use_motion=False)
         before = self.states.snapshot()
-        states = self.states.settle(present, item_obs)
+        states = self.states.settle(present)
         changes = [(s, v) for s, v in states.items() if before[s] != v]
-        return FrameResult(0.0, persons, infos, items, present, item_seats, states, changes, ms)
+        return FrameResult(0.0, persons, infos, present, states, changes, ms)

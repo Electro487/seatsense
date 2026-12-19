@@ -4,10 +4,10 @@ The detector watches the AI class photo (a still served as a 10 fps camera) and 
 to a backend on this machine. It is stopped and started again, as after a crash or a
 laptop reboot, while a viewer stays connected the whole time.
 
-Every seat starts VACANT inside a new detector and needs 2 s (person) or 5 s (bag)
-of watching before it shows what is there. If the new detector sent its states at
-once, the viewer would see every occupied seat go empty for a few seconds. The
-detector therefore waits until its states have settled (status "starting").
+Every seat starts VACANT inside a new detector and needs 2 s of watching before it
+shows what is there. If the new detector sent its states at once, the viewer would
+see every occupied seat go empty for a few seconds. The detector therefore waits
+until its states have settled (status "starting").
 
 Run 1 starts the detector the first time. Run 2 restarts it as it works now.
 Run 3 restarts it the old way (states sent from the first frame), for comparison.
@@ -91,11 +91,9 @@ def main():
     roi = cal.roi(warm.shape[1], warm.shape[0], tuple(st["pipeline"]["crop_pad"]))
     for _ in range(3):
         engine.persons(warm, roi)
-        engine.items(warm, roi)
 
     packets = []
     summary = {"picture": IMAGE.name, "truth": {"OCCUPIED": sum(v == 1 for v in TRUE.values()),
-                                                "ITEM": sum(v == 2 for v in TRUE.values()),
                                                 "VACANT": sum(v == 0 for v in TRUE.values())},
                "note": ("Run 1 starts from a fresh backend that has no data yet (all seats 0, 'updated' null), "
                         "so its wrong seat-seconds are the wait for the first states, not wrong live states. "

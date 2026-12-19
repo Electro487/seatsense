@@ -27,8 +27,7 @@ import cv2  # noqa: E402
 
 from detection import draw  # noqa: E402
 from detection.engine import Engine  # noqa: E402
-from detection.evaluate import (GT_SEATS_PATH, load_ground_truth, score_bags, score_people,  # noqa: E402
-                                score_seats)
+from detection.evaluate import GT_SEATS_PATH, load_ground_truth, score_people, score_seats  # noqa: E402
 
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
@@ -49,10 +48,6 @@ def parse_args():
     ap.add_argument("--person-model", default=None, help="weights for people (pose or detection model)")
     ap.add_argument("--imgsz", type=int, default=None)
     ap.add_argument("--conf", type=float, default=None)
-    ap.add_argument("--item-model", default=None, help="COCO detection weights used to find bags")
-    ap.add_argument("--item-imgsz", type=int, default=None)
-    ap.add_argument("--item-conf", type=float, default=None)
-    ap.add_argument("--no-items", action="store_true", help="do not run the bag detector")
     ap.add_argument("--calibration", default=None, help="calibration file: enables seat states")
     ap.add_argument("--settings", default=None, help="settings file (default config/settings.json)")
     ap.add_argument("--device", default=None, help="'cpu' or a GPU index. Default: GPU if present")
@@ -74,14 +69,6 @@ def build(args):
         m["person_imgsz"] = args.imgsz
     if args.conf is not None:
         m["person_conf"] = args.conf
-    if args.item_model:
-        m["item_model"] = args.item_model
-    if args.item_imgsz:
-        m["item_imgsz"] = args.item_imgsz
-    if args.item_conf is not None:
-        m["item_conf"] = args.item_conf
-    if args.no_items:
-        m["item_model"] = None
     device = args.device
     if device not in (None, "cpu"):
         device = int(device)
@@ -113,7 +100,6 @@ def main():
     if kind == "images":
         warm = cv2.imread(str(sources[0]))
         engine.persons(warm)  # first call loads CUDA kernels; keep it out of the timing
-        engine.items(warm)
         for path in sources:
             frame = cv2.imread(str(path))
             if frame is None:
@@ -137,7 +123,7 @@ def process(frame, name, engine, pipeline, gt, gt_seat, save_to, still=False, t=
     entry = {"image": name}
     if pipeline is not None:
         res = pipeline.settle(frame) if still else pipeline.process(frame, t)
-        persons, items = res.persons, res.items
+        persons = res.persons
         entry["seats"] = res.states
         entry["ms"] = res.ms
         entry["counts"] = res.counts()
@@ -147,23 +133,16 @@ def process(frame, name, engine, pipeline, gt, gt_seat, save_to, still=False, t=
             entry["seat_score"] = score_seats(res.states, gt_seat["seats"], pipeline.layout_seats)
     else:
         persons = engine.persons(frame)
-        ms_p = engine.last_ms["persons"]
-        items = engine.items(frame)
-        entry["ms"] = {"persons": round(ms_p, 1), "items": round(engine.last_ms["items"], 1)}
+        entry["ms"] = {"persons": round(engine.last_ms["persons"], 1)}
     entry["persons"] = len(persons)
-    entry["items"] = [it.to_dict() for it in items]
-    people_score = bag_score = None
+    people_score = None
     if gt is not None:
         people_score = score_people(persons, gt)
-        bag_score = score_bags(items, gt) if engine.item_net is not None else None
         entry["people_score"] = {k: v for k, v in people_score.items() if k != "matches"}
-        if bag_score:
-            entry["bag_score"] = bag_score
     if vis is not None:
         draw.draw_people(vis, persons)
-        draw.draw_items(vis, items)
         if gt is not None:
-            draw.draw_missed(vis, gt, people_score, bag_score)
+            draw.draw_missed(vis, gt, people_score)
         cv2.imwrite(str(save_to), vis, [cv2.IMWRITE_JPEG_QUALITY, 88])
     return entry
 
@@ -189,18 +168,16 @@ def run_video(args, source, engine, pipeline, img_dir, summary):
             res = pipeline.process(frame, t)
             entry.update(seats=res.states, counts=res.counts(), ms=res.ms, changes=res.changes)
             draw.draw_layout(vis, pipeline.seats, res.states)
-            persons, items = res.persons, res.items
+            persons = res.persons
             c = res.counts()
-            draw.hud(vis, [f"t={t:6.1f}s  occupied {c['OCCUPIED']}  item {c['ITEM']}  vacant {c['VACANT']}"])
+            draw.hud(vis, [f"t={t:6.1f}s  occupied {c['OCCUPIED']}  vacant {c['VACANT']}"])
         else:
             persons = engine.persons(frame)
-            items = engine.items(frame)
             entry["ms"] = {"persons": round(engine.last_ms["persons"], 1)}
         entry["persons"] = len(persons)
         summary["frames"].append(entry)
         if not args.no_images:
             draw.draw_people(vis, persons)
-            draw.draw_items(vis, items)
             if writer is None:
                 h, w = vis.shape[:2]
                 writer = cv2.VideoWriter(str(img_dir / "annotated.mp4"), cv2.VideoWriter_fourcc(*"mp4v"),
@@ -220,9 +197,6 @@ def describe(e):
     if "people_score" in e:
         ps = e["people_score"]
         s += f"  found {ps['found']}/{ps['gt']}  false {len(ps['false'])}"
-    if "bag_score" in e:
-        bs = e["bag_score"]
-        s += f"  bags {bs['found']}/{bs['gt']} false {len(bs['false'])}"
     if "seat_score" in e:
         ss = e["seat_score"]
         s += f"  seats {ss['correct']}/{ss['seats']}"
@@ -246,16 +220,11 @@ def totals(frames):
                 a["gt"] += v["gt"]
                 a["found"] += v["found"]
         t["people_per_row"] = rows
-    bs = [f["bag_score"] for f in frames if "bag_score" in f]
-    if bs:
-        t["bags_gt"] = sum(b["gt"] for b in bs)
-        t["bags_found"] = sum(b["found"] for b in bs)
-        t["false_bags"] = sum(len(b["false"]) for b in bs)
     ss = [f["seat_score"] for f in frames if "seat_score" in f]
     if ss:
         t["seats"] = sum(s["seats"] for s in ss)
         t["seats_correct"] = sum(s["correct"] for s in ss)
-    for key in ("persons", "items", "total"):
+    for key in ("persons", "total"):
         vals = [f["ms"][key] for f in frames if key in f.get("ms", {})]
         if vals:
             t[f"ms_{key}_median"] = round(statistics.median(vals), 1)

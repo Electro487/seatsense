@@ -29,9 +29,15 @@ results/**/*.avi
 .env
 config/secrets.json
 
+# Local-only settings override (e.g. points the detector at a local backend instead of production)
+config/settings.local.json
+
 # Reference frames are camera pictures (may show people): keep them local
 config/*.ref.jpg
 config/*.bak.json
+
+# Rough, not-yet-trustworthy calibration for a one-off local test video (see PROGRESS.md)
+config/calibration.dji_test.json
 
 # Cached test scenes (cut-outs of the test pictures)
 results/cache/

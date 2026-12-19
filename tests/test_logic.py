@@ -1,5 +1,5 @@
-"""Checks for the seat logic that need no camera and no model: matching people and
-bags to seats, the timing of seat states, and the small tracker.
+"""Checks for the seat logic that need no camera and no model: matching people to
+seats, the timing of seat states, and the small tracker.
 
 Run:  venv\\Scripts\\python.exe tests\\test_logic.py
 """
@@ -13,10 +13,10 @@ sys.path.insert(0, str(ROOT))
 
 import numpy as np  # noqa: E402
 
-from detection.assign import assign_items, assign_people, blocked_seats  # noqa: E402
-from detection.engine import Item, Person  # noqa: E402
+from detection.assign import assign_people, blocked_seats  # noqa: E402
+from detection.engine import Person  # noqa: E402
 from detection.layout import load_calibration  # noqa: E402
-from detection.state import ITEM, OCCUPIED, VACANT, SeatStates  # noqa: E402
+from detection.state import OCCUPIED, VACANT, SeatStates  # noqa: E402
 from detection.tracker import Tracker  # noqa: E402
 
 W, H = 1448, 1086
@@ -103,63 +103,15 @@ def test_moving_person_is_flagged():
     assert infos[0].seat == "L1-1" and infos[0].moving and infos[0].track == 7
 
 
-# ----------------------------------------------------------------------------- bags -> seats
-def bag_on_desk(seat, conf=0.4):
-    c = seat.cell
-    x1, x2 = c[:, 0].min() + 0.2 * seat.scale, c[:, 0].max() - 0.2 * seat.scale
-    y_far, y_near = c[:2, 1].mean(), c[2:, 1].mean()
-    return Item(np.array([x1, y_far - 0.3 * seat.scale, x2, (y_far + y_near) / 2], dtype=np.float32), conf, "backpack")
-
-
-def test_bag_on_a_desk_goes_to_that_seat():
-    s = by_id()
-    for sid in ("L3-4", "R4-4", "L1-2", "R2-2"):
-        it = bag_on_desk(s[sid])
-        assert assign_items([it], seats()) == {sid: 0.4}, (sid, it.extra)
-        assert it.extra["by"] == "desk"
-
-
-def test_bag_just_behind_the_desk_edge_uses_the_zone():
-    s = by_id()["L3-4"]
-    far_y = s.cell[:2, 1].mean()
-    it = Item(np.array([s.far_center[0] - 40, far_y - 55, s.far_center[0] + 40, far_y - 1], dtype=np.float32), 0.5, "backpack")
-    assert assign_items([it], seats()) == {"L3-4": 0.5}
-    assert it.extra["by"] == "zone"
-
-
-def test_bag_on_the_floor_of_the_aisle_is_ignored():
-    # middle of the aisle between bench L1 and bench R1: belongs to no seat
-    it = Item(np.array([880, 880, 950, 950], dtype=np.float32), 0.6, "backpack")
-    assert assign_items([it], seats()) == {}, it.extra
-    # right beside the end of bench L1 (within a quarter of a seat width): counts for L1-4
-    it = Item(np.array([800, 880, 880, 950], dtype=np.float32), 0.6, "backpack")
-    assert list(assign_items([it], seats())) == ["L1-4"], it.extra
-
-
-def test_bag_that_is_part_of_another_person_is_ignored():
-    s = by_id()
-    neighbour = person_at(s["L2-2"])
-    infos = assign_people([neighbour], seats())
-    # a "handbag" reported on the neighbour's own arm, lying over the empty seat L2-1's desk
-    x1, y1, x2, y2 = neighbour.box
-    it = Item(np.array([x1 + 2, y2 - 30, x1 + 60, y2 - 2], dtype=np.float32), 0.2, "handbag")
-    got = assign_items([it], seats(), [neighbour], infos)
-    assert got == {} or list(got) == ["L2-2"], (got, it.extra)
-    # the same bag in front of the person sitting on that very seat is kept
-    own = bag_on_desk(s["L2-2"])
-    assert assign_items([own], seats(), [neighbour], infos) == {"L2-2": 0.4}
-
-
 # ----------------------------------------------------------------------------- timing
-def run(states, seat, t0, t1, seen, fps=10.0, item=None, other=None):
+def run(states, seat, t0, t1, seen, fps=10.0, other=None):
     """Feed observations for one seat from t0 to t1. Returns [(t, state)] changes for that seat."""
     out, n = [], int(round((t1 - t0) * fps))
     for i in range(n):
         t = t0 + i / fps
         present = {seat: seen(t) if callable(seen) else seen}
         present.update(other or {})
-        items = None if item is None else {seat: item(t) if callable(item) else item}
-        for sid, new in states.update(t, present, items):
+        for sid, new in states.update(t, present):
             if sid == seat:
                 out.append((round(t, 2), new))
     return out
@@ -207,39 +159,10 @@ def test_stalled_stream_does_not_count_as_a_long_look():
     assert st.states["L1-1"] == VACANT
 
 
-def test_bag_left_on_an_empty_seat_becomes_item():
-    st = SeatStates(["R4-4"], {"R4-4": 4})
-    ch = run(st, "R4-4", 0, 12, False, fps=5, item=True)
-    assert len(ch) == 1 and ch[0][1] == ITEM and 4.8 <= ch[0][0] <= 5.5, ch
-    ch = run(st, "R4-4", 12, 25, False, fps=5, item=False)
-    assert len(ch) == 1 and ch[0][1] == VACANT, ch
-
-
-def test_person_leaves_bag_behind_goes_straight_to_item():
-    st = SeatStates(["L3-4"], {"L3-4": 3})
-    a = run(st, "L3-4", 0, 10, True, item=True)             # sits with a bag on the desk
-    b = run(st, "L3-4", 10, 30, False, item=True)           # leaves, bag stays
-    c = run(st, "L3-4", 30, 50, True, item=True)            # comes back
-    d = run(st, "L3-4", 50, 70, False, item=False)          # leaves with the bag
-    assert [x[1] for x in a] == [OCCUPIED], a
-    assert [x[1] for x in b] == [ITEM], b                   # no VACANT in between
-    assert [x[1] for x in c] == [OCCUPIED], c
-    assert [x[1] for x in d][-1] == VACANT and OCCUPIED not in [x[1] for x in d], d
-
-
-def test_bag_detector_running_once_a_second_is_enough():
-    st = SeatStates(["L3-4"], {"L3-4": 3})
-    changes = []
-    for i in range(200):                                    # 10 fps for 20 s, bag model every 10th frame
-        t = i / 10.0
-        changes += st.update(t, {"L3-4": False}, {"L3-4": True} if i % 10 == 0 else None)
-    assert changes == [("L3-4", ITEM)] and 4.5 <= st.changed_at["L3-4"] <= 6.5, (changes, st.changed_at)
-
-
 def test_still_picture_is_taken_at_face_value():
     st = SeatStates(["A", "B", "C"])
-    assert st.settle({"A": True, "B": False, "C": None}, {"B": True}) == {"A": OCCUPIED, "B": ITEM, "C": VACANT}
-    assert st.settle({"A": False, "B": False, "C": True}, {}) == {"A": VACANT, "B": VACANT, "C": OCCUPIED}
+    assert st.settle({"A": True, "B": False, "C": None}) == {"A": OCCUPIED, "B": VACANT, "C": VACANT}
+    assert st.settle({"A": False, "B": False, "C": True}) == {"A": VACANT, "B": VACANT, "C": OCCUPIED}
 
 
 # ----------------------------------------------------------------------------- tracker

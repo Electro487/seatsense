@@ -34,7 +34,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 PROTOCOL_VERSION = 1
-STATES = {0: "VACANT", 1: "OCCUPIED", 2: "ITEM"}
+STATES = {0: "VACANT", 1: "OCCUPIED"}
 DETECTOR_STATES = ("starting", "live", "camera_lost", "misaligned")   # what a connected detector may report
 DETECTOR_TIMEOUT_S = 12.0       # no packet (not even a heartbeat) for this long = detector gone
 VIEWER_QUEUE = 64               # packets a slow viewer may fall behind before it is dropped
@@ -121,8 +121,8 @@ class Hub:
         for sid, code in seats.items():
             if sid not in self.seats:
                 return None, f"unknown seat {sid!r}"
-            if code not in (0, 1, 2) or isinstance(code, bool):
-                return None, f"bad state {code!r} for seat {sid} (use 0, 1 or 2)"
+            if code not in (0, 1) or isinstance(code, bool):
+                return None, f"bad state {code!r} for seat {sid} (use 0 or 1)"
             out[sid] = code
         return out, None
 

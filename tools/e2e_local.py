@@ -62,7 +62,6 @@ def main():
     roi = cal.roi(warm.shape[1], warm.shape[0], tuple(st["pipeline"]["crop_pad"]))
     for _ in range(3):
         engine.persons(warm, roi)
-        engine.items(warm, roi)
 
     phone_port = free_port()
     phone = subprocess.Popen([sys.executable, str(ROOT / "tools" / "mjpeg_sim_server.py"), "--port", str(phone_port)],
@@ -109,7 +108,7 @@ def main():
                      "hop_ms": None if not (det_hit and view_hit) else round((view_hit[0] - det_hit[0]) * 1000, 1)})
 
     def kind(r):
-        return "person arrives" if r["to"] == "OCCUPIED" else "person leaves" if r["from"] == "OCCUPIED" else "bag appears / removed"
+        return "person arrives" if r["to"] == "OCCUPIED" else "person leaves"
 
     table = {}
     for r in rows:
