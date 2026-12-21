@@ -1,31 +1,169 @@
-{% load static %}<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin · SeatSense</title>
-  <meta name="robots" content="noindex" />
-  <link rel="icon" href="{% static 'icons/logo.svg' %}" type="image/svg+xml" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
-  <link rel="stylesheet" href="{% static 'css/auth.css' %}" />
-</head>
-<!-- Placeholder until the admin pages from Figma (dashboard, seats, cameras, bookings,
-     users, analytics) are built. Only reachable after an admin sign-in. -->
-<body data-page="console">
-  <main class="stub">
-    <div class="stub-card">
-      <a class="brand" href="{% url 'index' %}"><img src="{% static 'icons/auth-logo.svg' %}" width="48" height="48" alt="" /><span>Seat<span class="brand-accent">Sense</span></span><span class="pill-admin">Admin</span></a>
-      <h1>Signed in as {{ user.full_name|default:user.username }}</h1>
-      <p>The admin console (dashboard, seats, cameras, bookings, users, analytics) is the next step.
-         Until then, user accounts can be managed in Django's admin.</p>
-      <div class="stub-actions">
-        <a class="btn" href="{% url 'admin:index' %}" target="_blank" rel="noopener">Open Django admin</a>
-        <a class="btn btn-outline" href="{% url 'live' %}">Live seat map</a>
-        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-outline" type="submit">Sign out</button></form>
+{% extends "web/base_admin.html" %}
+{% load static %}
+{# Admin dashboard (Figma "Admin Dashboard"). FRONTEND ONLY for now: every number, seat colour, activity line and chart #}
+{# point below is DEMO data (see DEMO in the script); nothing here is read from the database or the seat backend yet. #}
+{# Only the Live pill in the top bar is real (see base_admin.html / the script at the bottom). #}
+{% block head %}<link rel="stylesheet" href="{% static 'css/admin.css' %}" />{% endblock %}
+
+{% block content %}
+  <section class="metrics" aria-label="Key numbers">
+    <div class="card metric first">
+      <div class="label">Seats in use</div>
+      <div class="value sm" id="m-use">18 of 32</div>
+      <div class="bar"><i id="m-use-bar" style="width:56%"></i></div>
+    </div>
+    <div class="card metric">
+      <div class="label">Free seats</div>
+      <div class="value" id="m-free">8</div>
+      <div class="note">Available right now</div>
+    </div>
+    <div class="card metric">
+      <div class="label">Bookings today</div>
+      <div class="value">14</div>
+      <div class="note">Across Room G-06</div>
+    </div>
+    <div class="card metric cam">
+      <div class="label">Camera status</div>
+      <div class="status" id="m-cam"><i></i><span class="value sm">Online</span></div>
+      <div class="note">24 fps · 0.3 s delay</div>
+    </div>
+  </section>
+
+  <section class="mid">
+    <div class="card room">
+      <div class="room-head">
+        <div>
+          <h2>Live room view</h2>
+          <div class="sub">Room G-06 · Ground floor</div>
+        </div>
+        <div class="chip"><i></i>Updated 3 seconds ago</div>
+      </div>
+      <div class="plan"><svg id="plan" viewBox="0 0 762 240" role="img" aria-label="Floor plan of Room G-06 with the seat states"></svg></div>
+      <div class="legend">
+        <span class="tag free">Free</span><span class="tag booked">Booked</span><span class="tag occ">Occupied</span><span class="tag unk">Unknown</span>
       </div>
     </div>
-  </main>
-</body>
-</html>
+
+    <div class="card act">
+      <h2>Today's activity</h2>
+      <ul id="activity"></ul>
+    </div>
+  </section>
+
+  <section class="card occ-card">
+    <div class="occ-head">
+      <div>
+        <h2>Occupancy today</h2>
+        <div class="sub">Hourly seat usage from 08:00 to 18:00</div>
+      </div>
+      <div class="peak" id="peak"></div>
+    </div>
+    <div class="chart"><svg id="chart" viewBox="0 0 1000 170" role="img" aria-label="Hourly occupancy chart from 08:00 to 18:00"></svg></div>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+<script type="module">
+  import { HTTP } from "{% static 'js/backend.js' %}";
+
+  // ---- DEMO data (same as the Figma frame). Replace with real data when the backend part is built. ----
+  const DEMO = {
+    // seat id -> state: f free, b booked, o occupied, u unknown
+    seats: { A1: 'f', A2: 'o', A3: 'b', A4: 'f', B1: 'f', B2: 'f', B3: 'b', B4: 'u', C1: 'o', C2: 'o', C3: 'f', C4: 'b', D1: 'f', D2: 'f', D3: 'o', D4: 'f' },
+    activity: [
+      { color: '#f59e0b', text: 'Seat B3 booked by S. Adhikari', time: '10:02' },
+      { color: '#ef4444', text: 'Seat A2 released (no check-in)', time: '09:45' },
+      { color: '#22c55e', text: 'Camera reconnected', time: '09:12' },
+    ],
+    hours: [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+    occupancy: [5, 11, 17, 21, 23, 24, 23, 20, 15, 9, 4], // seats in use at each hour
+    capacity: 32,
+  };
+  const NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  // ---- activity list ----
+  const ul = document.getElementById('activity');
+  for (const a of DEMO.activity) {
+    const li = document.createElement('li');
+    li.innerHTML = '<i></i><div><b></b><span></span></div>';
+    li.querySelector('i').style.background = a.color;
+    li.querySelector('b').textContent = a.text;
+    li.querySelector('span').textContent = a.time;
+    ul.appendChild(li);
+  }
+
+  // ---- floor plan: room outline, door, windows, 4 rows of 2 benches (2 seats each), camera ----
+  const FILL = { f: '#3b8f80', b: '#f59e0b', o: '#ef4444', u: '#d4d4d8' };
+  const plan = document.getElementById('plan');
+  const R = { x: 135.5, y: 11.3, w: 491, h: 217.4 };
+  el('polygon', { points: `250,${R.y} ${R.x + R.w},${R.y} ${R.x + R.w},205`, fill: '#e0f7fb', opacity: 0.8 }, plan);
+  el('rect', { x: R.x, y: R.y, width: R.w, height: R.h, fill: 'none', stroke: '#27272a', 'stroke-width': 1.5 }, plan);
+  el('path', { d: `M157 ${R.y} V33`, stroke: '#27272a', 'stroke-width': 1.5, fill: 'none' }, plan);              // door leaf
+  el('path', { d: `M157 33 A21.7 21.7 0 0 0 178.7 ${R.y}`, stroke: '#71717a', 'stroke-width': 1, 'stroke-dasharray': '3 2', fill: 'none' }, plan); // door swing
+  [49, 99, 149].forEach((y) => el('rect', { x: R.x - 3.5, y, width: 7, height: 35, rx: 2, fill: '#cffafe', stroke: '#0891b2', 'stroke-width': 1 }, plan));
+  const rows = ['A', 'B', 'C', 'D'];
+  rows.forEach((row, i) => {
+    const benchY = 38 + i * 48, seatY = 56.5 + i * 48;
+    [[202, 1], [416, 3]].forEach(([bx, first]) => {
+      el('rect', { x: bx, y: benchY, width: 144, height: 16, rx: 3, fill: '#e4e4e7' }, plan);
+      [0, 1].forEach((k) => {
+        const id = row + (first + k), sx = bx + (k ? 93 : 26.5), st = DEMO.seats[id] || 'u';
+        el('rect', { x: sx, y: seatY, width: 22.7, height: 18.3, rx: 3, fill: FILL[st] }, plan);
+        el('text', { x: sx + 11.35, y: seatY + 12.4, 'text-anchor': 'middle', 'font-size': 7.1, 'font-weight': 700, 'font-family': 'Inter, sans-serif', fill: st === 'u' ? '#27272a' : '#fff' }, plan, id);
+      });
+    });
+  });
+  const cam = el('g', {}, plan);                                                                                      // camera
+  el('circle', { cx: 608, cy: 213, r: 9, fill: '#0891b2' }, cam);
+  el('rect', { x: 603.5, y: 209.5, width: 7, height: 7, rx: 1.2, fill: '#fff' }, cam);
+  el('path', { d: 'M611 211.5 l3.2 -1.8 v6.6 l-3.2 -1.8z', fill: '#fff' }, cam);
+
+  // ---- counts on the cards come from the same demo seats ----
+  const vals = Object.values(DEMO.seats);
+  document.getElementById('m-free').textContent = vals.filter((s) => s === 'f').length;
+
+  // ---- occupancy chart: grid, smooth line, area, dots, labels ----
+  const chart = document.getElementById('chart');
+  const X0 = 90, DX = 82, Y0 = 139.6, Y32 = 21.5;
+  const px = (i) => X0 + i * DX, py = (v) => Y0 - (v / DEMO.capacity) * (Y0 - Y32);
+  const defs = el('defs', {}, chart);
+  const g = el('linearGradient', { id: 'occ-fill', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+  el('stop', { offset: '0%', 'stop-color': '#0891b2', 'stop-opacity': 0.22 }, g);
+  el('stop', { offset: '100%', 'stop-color': '#0891b2', 'stop-opacity': 0 }, g);
+  [[32, '#e4e4e7'], [20, '#e4e4e7'], [10, '#e4e4e7'], [0, '#d4d4d8']].forEach(([v, c]) => {
+    el('line', { x1: 60, x2: 940, y1: py(v), y2: py(v), stroke: c, 'stroke-width': 1, 'stroke-dasharray': v ? '3 4' : '' }, chart);
+    el('text', { x: 46, y: py(v) + 3.5, 'text-anchor': 'end', 'font-size': 10, 'font-family': 'Inter, sans-serif', fill: '#71717a' }, chart, v);
+  });
+  const pts = DEMO.occupancy.map((v, i) => [px(i), py(v)]);
+  let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {                       // Catmull-Rom -> cubic Bezier = a smooth curve through every point
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    d += ` C${p1[0] + (p2[0] - p0[0]) / 6} ${p1[1] + (p2[1] - p0[1]) / 6} ${p2[0] - (p3[0] - p1[0]) / 6} ${p2[1] - (p3[1] - p1[1]) / 6} ${p2[0]} ${p2[1]}`;
+  }
+  el('path', { d: `${d} L${pts[pts.length - 1][0]} ${Y0} L${pts[0][0]} ${Y0} Z`, fill: 'url(#occ-fill)' }, chart);
+  el('path', { d, fill: 'none', stroke: '#0891b2', 'stroke-width': 2.2, 'stroke-linejoin': 'round' }, chart);
+  const peakV = Math.max(...DEMO.occupancy), peakI = DEMO.occupancy.indexOf(peakV);
+  pts.forEach(([x, y], i) => el('circle', { cx: x, cy: y, r: 3.2, fill: '#0891b2' }, chart));
+  DEMO.hours.forEach((h, i) => el('text', {
+    x: px(i), y: 160, 'text-anchor': 'middle', 'font-size': 10, 'font-family': 'Inter, sans-serif',
+    'font-weight': i === peakI ? 600 : 400, fill: i === peakI ? '#27272a' : '#71717a',
+  }, chart, String(h).padStart(2, '0') + ':00'));
+  document.getElementById('peak').textContent = `Peak: ${peakV} seats at ${String(DEMO.hours[peakI]).padStart(2, '0')}:00`;
+
+  // ---- top-bar pill (REAL): green "Live" only while the detector is really sending (seat backend /health) ----
+  const pill = document.getElementById('live-pill');
+  function show(live) { pill.dataset.state = live ? 'live' : 'down'; pill.lastElementChild.textContent = live ? 'Live' : 'Offline'; }
+  async function check() {
+    try { show((await (await fetch(HTTP + '/health', { cache: 'no-store' })).json()).detector === 'live'); }
+    catch { show(false); }
+  }
+  check(); setInterval(check, 10000);
+</script>
+{% endblock %}

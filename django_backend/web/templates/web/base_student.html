@@ -1,0 +1,54 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}SeatSense{% endblock %}</title>
+  <meta name="robots" content="noindex" />
+  <meta name="seat-backend" content="{{ seat_backend }}" />
+  <link rel="icon" href="{% static 'icons/logo.svg' %}" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="{% static 'css/shell.css' %}" />
+  {% block head %}{% endblock %}
+</head>
+{# Base page for every signed-in STUDENT page: white top bar (logo, Seat map / My bookings, bell, account menu). #}
+{# A page extends this and fills {% block content %}; set {% block nav %} active via the `active` variable: "map" or "bookings". #}
+<body>
+  <header class="s-top">
+    <a class="brand" href="{% url 'index' %}"><img src="{% static 'icons/shell/logo.svg' %}" alt="" /><span>Seat<b>Sense</b></span></a>
+    <nav class="s-nav" aria-label="Main">
+      <a href="{% url 'map' %}"{% if active == "map" %} class="active" aria-current="page"{% endif %}>Seat map</a>
+      <a href="{% url 'bookings' %}"{% if active == "bookings" %} class="active" aria-current="page"{% endif %}>My bookings</a>
+    </nav>
+    <div class="s-right">
+      <a class="bell" href="#" aria-label="Notifications"><span class="ico" style="--icon:url({% static 'icons/shell/bell.svg' %})"></span><span class="dot"></span></a>
+      <div class="s-menu">
+        <button class="s-user" type="button" id="s-user" aria-haspopup="true" aria-expanded="false">
+          <span class="avatar">{{ initials }}</span>
+          <span class="ico" style="--icon:url({% static 'icons/shell/chevron-down.svg' %})"></span>
+        </button>
+        <div class="s-drop" id="s-drop" role="menu">
+          <div class="who">{{ user.full_name|default:user.username }}<small>{{ user.email }}</small></div>
+          <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="out" type="submit" role="menuitem">Log out</button></form>
+        </div>
+      </div>
+    </div>
+  </header>
+  <main class="s-main{% block main_class %}{% endblock %}">
+    {% block content %}{% endblock %}
+  </main>
+  <script>
+    // account menu: click the avatar to open, click anywhere else (or press Esc) to close
+    (function () {
+      var btn = document.getElementById('s-user'), drop = document.getElementById('s-drop');
+      function set(open) { drop.classList.toggle('open', open); btn.setAttribute('aria-expanded', open); }
+      btn.addEventListener('click', function (e) { e.stopPropagation(); set(!drop.classList.contains('open')); });
+      document.addEventListener('click', function (e) { if (!drop.contains(e.target)) set(false); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') set(false); });
+    })();
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

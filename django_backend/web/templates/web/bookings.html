@@ -1,0 +1,79 @@
+{% extends "web/base_student.html" %}
+{% load static %}
+{# Student "My bookings" (Figma "My Bookings"). FRONTEND ONLY for now: the three bookings are DEMO data and the buttons #}
+{# (Check in, Cancel, Extend) do nothing yet. "Book a seat" opens the 3D room. #}
+{% block title %}My bookings · SeatSense{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/bookings.css' %}" />{% endblock %}
+
+{% block content %}
+  <div class="b-head">
+    <div>
+      <h1>My bookings</h1>
+      <p>Manage your seat reservations.</p>
+    </div>
+    <a class="btn btn-primary" href="{% url 'map' %}"><span class="ico" style="--icon:url({% static 'icons/shell/plus.svg' %})"></span>Book a seat</a>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Booking status">
+    <button type="button" role="tab" aria-selected="true" data-tab="upcoming">Upcoming</button>
+    <button type="button" role="tab" aria-selected="false" data-tab="past">Past</button>
+    <button type="button" role="tab" aria-selected="false" data-tab="cancelled">Cancelled</button>
+  </div>
+
+  <section class="list" data-panel="upcoming">
+    <article class="bk hl">
+      <div class="bk-main">
+        <div class="seat">B3</div>
+        <div class="bk-text">
+          <div class="bk-title">
+            <h2>Room G-06 · Ground floor</h2>
+            <span class="badge booked">Booked</span>
+            <span class="badge soon"><span class="ico" style="--icon:url({% static 'icons/shell/clock.svg' %})"></span>Starts in 14h 20m</span>
+          </div>
+          <p class="bk-meta">Tomorrow, 10:00 – 12:00 · Near window · Power socket</p>
+        </div>
+      </div>
+      <div class="bk-actions"><button class="btn btn-primary" type="button">Check in</button><button class="btn btn-text" type="button">Cancel</button></div>
+    </article>
+
+    <article class="bk">
+      <div class="bk-main">
+        <div class="seat">A4</div>
+        <div class="bk-text">
+          <div class="bk-title"><h2>Room G-06 · Ground floor</h2><span class="badge booked">Booked</span></div>
+          <p class="bk-meta">Today, 14:00 – 16:00 · Check-in window open</p>
+        </div>
+      </div>
+      <div class="bk-actions"><button class="btn btn-primary" type="button">Check in</button><button class="btn btn-text" type="button">Cancel</button></div>
+    </article>
+
+    <article class="bk">
+      <div class="bk-main">
+        <div class="seat">C1</div>
+        <div class="bk-text">
+          <div class="bk-title"><h2>Room G-06 · Ground floor</h2><span class="badge in">Checked in</span></div>
+          <p class="bk-meta">Today, 10:00 – 13:00 · Quiet desk · Power socket</p>
+        </div>
+      </div>
+      <div class="bk-actions"><button class="btn btn-outline" type="button">Extend</button><button class="btn btn-text" type="button">Cancel</button></div>
+    </article>
+  </section>
+
+  <section class="list" data-panel="past" hidden><p class="empty">No past bookings to show yet.</p></section>
+  <section class="list" data-panel="cancelled" hidden><p class="empty">No cancelled bookings.</p></section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // tabs: show one list at a time
+  (function () {
+    var tabs = document.querySelectorAll('.tabs button'), panels = document.querySelectorAll('[data-panel]');
+    tabs.forEach(function (t) {
+      t.addEventListener('click', function () {
+        tabs.forEach(function (x) { x.setAttribute('aria-selected', x === t); });
+        panels.forEach(function (p) { p.hidden = p.dataset.panel !== t.dataset.tab; });
+      });
+    });
+  })();
+</script>
+{% endblock %}

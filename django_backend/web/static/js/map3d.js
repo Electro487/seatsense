@@ -1,7 +1,8 @@
-// 3D view of the classroom (room.html). Load the model, let the user stand inside it and
-// look around (roof on, walls closed - not an orbit-from-outside / dollhouse view), and
-// colour each seat live from the same server the 2D map (/live/, static/js/main.js) uses.
-// No click-to-book yet - that is the next step (see PROGRESS.md, "Website plan" part 2).
+// Seat map, 3D view (/map/): load the Blender classroom, let the user stand inside it and look
+// around (roof on, walls closed - not an orbit-from-outside / dollhouse view), colour each chair
+// from the live seat states and let the user click a chair to pick it. It only DRAWS: the live
+// connection, the seat panel and the 3D / 2D switch are in seatmap.js, which loads this file the
+// first time the 3D view is shown and then calls the functions registered at the bottom.
 //
 // The camera stands at ONE fixed spot (no walking): dragging the mouse only changes the
 // angle you're looking at, nothing moves. Kept this simple on purpose for the viva.
@@ -19,10 +20,10 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { HTTP, WS } from './backend.js';
+import { addView, pickSeat } from './seatmap.js';
 
-const MODEL_URL = document.body.dataset.model;
 const container = document.getElementById('viewer');
+const MODEL_URL = container.dataset.model;
 const $ = (id) => document.getElementById(id);
 
 const EYE_HEIGHT = 1.6; // standing eye height, metres
@@ -53,10 +54,11 @@ function resize() {
   renderer.setSize(w, h);
 }
 window.addEventListener('resize', resize);
+new ResizeObserver(resize).observe(container); // the card changes size with the page layout, not only the window
 
 // ---- look-around only: dragging the mouse changes the camera's angle, nothing moves ----
 let yaw = Math.PI;   // set properly once the model is loaded, see frameModel()
-let pitch = -0.05;
+let pitch = -0.32;
 
 function applyLook() {
   camera.rotation.set(0, 0, 0);
@@ -65,14 +67,14 @@ function applyLook() {
   camera.rotation.x = pitch;
 }
 
-let dragging = false, lastX = 0, lastY = 0;
+let dragging = false, lastX = 0, lastY = 0, downX = 0, downY = 0;
 const dom = renderer.domElement;
 dom.style.touchAction = 'none';
 dom.style.cursor = 'grab';
 
 dom.addEventListener('pointerdown', (e) => {
   dragging = true;
-  lastX = e.clientX; lastY = e.clientY;
+  lastX = downX = e.clientX; lastY = downY = e.clientY;
   dom.setPointerCapture(e.pointerId);
   dom.style.cursor = 'grabbing';
 });
@@ -80,6 +82,8 @@ dom.addEventListener('pointerup', (e) => {
   dragging = false;
   dom.style.cursor = 'grab';
   try { dom.releasePointerCapture(e.pointerId); } catch { /* already released */ }
+  // A click (pointer barely moved) picks the chair under the mouse; a drag only turns the view.
+  if (Math.hypot(e.clientX - downX, e.clientY - downY) < 5) pickAt(e.clientX, e.clientY);
 });
 dom.addEventListener('pointermove', (e) => {
   if (!dragging) return;
@@ -93,9 +97,19 @@ dom.addEventListener('pointermove', (e) => {
 // Mouse-wheel zoom = narrower / wider field of view (the camera itself never moves).
 dom.addEventListener('wheel', (e) => {
   e.preventDefault();
-  camera.fov = Math.max(35, Math.min(80, camera.fov + e.deltaY * 0.03));
-  camera.updateProjectionMatrix();
+  zoom(e.deltaY * 0.03);
 }, { passive: false });
+
+// buttons under the view (seatmap.html): turn left / right, zoom in / out, reset
+function zoom(d) {
+  camera.fov = Math.max(35, Math.min(80, camera.fov + d));
+  camera.updateProjectionMatrix();
+}
+$('c-left').addEventListener('click', () => { yaw += 0.35; applyLook(); });
+$('c-right').addEventListener('click', () => { yaw -= 0.35; applyLook(); });
+$('c-in').addEventListener('click', () => zoom(-6));
+$('c-out').addEventListener('click', () => zoom(6));
+$('c-fit').addEventListener('click', () => { if (modelRoot) frameModel(modelRoot); camera.fov = 70; camera.updateProjectionMatrix(); });
 
 function frameModel(object) {
   const box = new THREE.Box3().setFromObject(object);
@@ -111,27 +125,28 @@ function frameModel(object) {
   // the front wall, since the front wall is at the room's min z); point at (midX, eye, min.z).
   const toFront = new THREE.Vector3(midX - camera.position.x, 0, min.z - camera.position.z);
   yaw = Math.atan2(-toFront.x, -toFront.z);
-  pitch = -0.05;
+  pitch = -0.32;   // look a bit down, so the chairs are in view (not just the front wall)
   applyLook();
 }
 
-// ---- colour the seats (reuses the same idea as static/js/main.js, the 2D map) ----
+// ---- colour the seats (same rule as the 2D view, map2d.js) ----
 // Seat state numbers match config/layout_6row.json "states": 0 free, 1 occupied.
-const SEAT_COLOR = { 0: 0x1f9d55, 1: 0xd64545 }; // free green, occupied red
+const SEAT_COLOR = { 0: 0x3b8f80, 1: 0xd64545 }; // free = the chairs' teal-green, occupied red
 const UNKNOWN_COLOR = 0x9aa4b1; // grey: no state received yet
 
 const seatMeshes = {}; // seat id -> three.js mesh, filled once the model has loaded
-let seats = {};         // seat id -> 0 | 1, filled once the server sends a snapshot
+let seats = {};         // seat id -> 0 | 1 (from seatmap.js)
 let everUpdated = false; // true once a detector has EVER sent a seat change (not just started)
 let modelRoot = null;   // the loaded classroom.glb scene, kept so we can re-match seats
-let roomId = null;      // which room's layout seatMeshes was built from
+let layout = null;      // the active room's layout (from seatmap.js)
+let selected = null;    // the picked seat id
 
 function setSeat(id, state) {
   const mesh = seatMeshes[id];
   if (!mesh) return; // a layout seat the model doesn't have, or vice versa
   // The backend always has SOME number for every seat (it starts them at 0 = free), but
   // that is not real data until a detector has actually sent something - until then,
-  // show grey, the same rule the 2D map (main.js) uses.
+  // show grey, the same rule the 2D view uses.
   const known = everUpdated && (state === 0 || state === 1);
   mesh.material.color.setHex(known ? SEAT_COLOR[state] : UNKNOWN_COLOR);
 }
@@ -140,12 +155,31 @@ function paintAllSeats() {
   for (const id of Object.keys(seatMeshes)) setSeat(id, seats[id]);
 }
 
+// ---- click a chair to pick it ----
+const raycaster = new THREE.Raycaster();
+function pickAt(clientX, clientY) {
+  const r = dom.getBoundingClientRect();
+  const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(Object.values(seatMeshes), false);
+  if (!hits.length) return;
+  const id = Object.keys(seatMeshes).find((k) => seatMeshes[k] === hits[0].object);
+  if (id) pickSeat(id);
+}
+// the picked chair glows teal (emissive), the others not
+function highlight() {
+  for (const [sid, mesh] of Object.entries(seatMeshes)) {
+    if (mesh.material.emissive) mesh.material.emissive.setHex(sid === selected ? 0x0891b2 : 0x000000);
+  }
+}
+
 // Builds seatMeshes from the layout's seat ids, matching each to a "seat_<id>" mesh in
 // the model. The BACKEND decides which room is "active" (whichever detector connected
 // last - see backend/main.py); this model only has the 36 seats of ONE room
 // (config/layout_6row.json), so until a detector claims that room, the active layout
 // may be a different room and most ids simply won't match (logged, not an error).
-function hookUpSeats(layout) {
+function hookUpSeats() {
+  if (!modelRoot || !layout) return;   // wait until both the model and the layout are here
   for (const id of Object.keys(seatMeshes)) delete seatMeshes[id]; // clear any old room's seats
   for (const s of layout.seats) {
     const mesh = modelRoot.getObjectByName(`seat_${s.id}`);
@@ -158,62 +192,9 @@ function hookUpSeats(layout) {
     }
     seatMeshes[s.id] = mesh;
   }
-  roomId = layout.room?.id;
-  console.log(`room.js: ${Object.keys(seatMeshes).length} of this model's 36 seats matched the active room (${roomId}).`);
+  console.log(`map3d.js: ${Object.keys(seatMeshes).length} of this model's 36 seats matched the active room (${layout.room?.id}).`);
   paintAllSeats();
-}
-
-async function loadLayout() {
-  const res = await fetch(`${HTTP}/api/layout`, { cache: 'no-store' });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
-}
-
-function setBadge(id, kind, text) {
-  $(id + '-badge').dataset.kind = kind;
-  $(id + '-text').textContent = text;
-}
-
-// Same WebSocket protocol as main.js (PROTOCOL.md): "snapshot" = full seat list, "delta"
-// = only what changed since the last message, "status" = detector state only.
-function connectLive() {
-  setBadge('conn', 'wait', 'Connecting…');
-  const ws = new WebSocket(WS);
-
-  ws.onopen = () => setBadge('conn', 'ok', 'Connected');
-
-  ws.onmessage = (ev) => {
-    let p;
-    try { p = JSON.parse(ev.data); } catch { return; }
-    if (p.type === 'snapshot') {
-      seats = { ...p.seats };
-      everUpdated = p.updated != null;
-      if (p.room && p.room !== roomId) {
-        // A detector for a different room connected (or this is the very first
-        // snapshot): fetch that room's seat list and re-match it against the model.
-        loadLayout().then(hookUpSeats).catch((err) => console.error('room.js: could not load the active room\'s layout:', err));
-      } else {
-        paintAllSeats();
-      }
-    } else if (p.type === 'delta') {
-      Object.assign(seats, p.changes);
-      everUpdated = true;
-      for (const id of Object.keys(p.changes || {})) setSeat(id, seats[id]);
-    }
-    if (p.detector) {
-      const live = p.detector === 'live';
-      setBadge('det', live ? 'ok' : 'wait', `Detector: ${p.detector}`);
-    }
-    // Same rule as the colours: no real numbers until a detector has actually run.
-    const vals = Object.values(seats);
-    $('n-free').textContent = everUpdated ? vals.filter((s) => s === 0).length : '–';
-    $('n-occ').textContent = everUpdated ? vals.filter((s) => s === 1).length : '–';
-  };
-
-  ws.onclose = () => {
-    setBadge('conn', 'bad', 'Reconnecting…');
-    setTimeout(connectLive, 2000); // simple fixed retry - good enough for one room
-  };
+  highlight();
 }
 
 if (!MODEL_URL) {
@@ -227,14 +208,9 @@ if (!MODEL_URL) {
       modelRoot = gltf.scene;
       scene.add(modelRoot);
       frameModel(modelRoot);
-
-      // The room itself must not depend on the seat backend being reachable: if it
-      // isn't (not running / still asleep on Render), the room still shows, just with
-      // the model's original seat colour instead of live ones.
-      loadLayout()
-        .then(hookUpSeats)
-        .catch((err) => console.warn('room.js: seat backend not reachable yet, seats keep their model colour:', err));
-      connectLive();
+      // If the seat backend isn't reachable yet, the room still shows with the model's own
+      // seat colour; hookUpSeats runs again as soon as seatmap.js has the layout.
+      hookUpSeats();
     },
     undefined,
     (err) => {
@@ -246,6 +222,16 @@ if (!MODEL_URL) {
 
 function tick() {
   requestAnimationFrame(tick);
-  renderer.render(scene, camera);
+  if (container.clientWidth) renderer.render(scene, camera);   // skip drawing while the 2D view is shown
 }
+
+addView({
+  layout: (l) => { layout = l; hookUpSeats(); },
+  states: (s, isKnown, changedIds) => {
+    seats = s;
+    everUpdated = isKnown;
+    if (changedIds.length) for (const id of changedIds) setSeat(id, seats[id]); else paintAllSeats();
+  },
+  pick: (id) => { selected = id; highlight(); },
+});
 requestAnimationFrame(tick);

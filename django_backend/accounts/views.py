@@ -48,7 +48,7 @@ def too_many(request, scope: str) -> bool:
 
 
 def home_for(user) -> str:
-    return reverse("console") if user.is_staff else reverse("live")
+    return reverse("console") if user.is_staff else reverse("map")
 
 
 def next_url(request, default: str) -> str:

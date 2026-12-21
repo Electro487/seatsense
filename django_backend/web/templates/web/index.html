@@ -20,7 +20,7 @@
   }}
   </script>
 </head>
-<body data-stage="hero" data-model="{% static 'models/ing_block.glb' %}" data-next="{% url 'live' %}">
+<body data-stage="hero" data-model="{% static 'models/ing_block.glb' %}" data-next="{% url 'map' %}">
   <header class="bar" id="bar">
     <a class="brand" href="{% url 'index' %}">
       <img src="{% static 'icons/logo.svg' %}" width="40" height="40" alt="" />
@@ -28,7 +28,7 @@
     </a>
     <nav class="nav" aria-label="Primary">
       {% if user.is_authenticated %}
-      <a class="nav-link" href="{% if user.is_staff %}{% url 'console' %}{% else %}{% url 'live' %}{% endif %}">Hi, {{ user.full_name|default:user.username|truncatechars:20 }}</a>
+      <a class="nav-link" href="{% if user.is_staff %}{% url 'console' %}{% else %}{% url 'map' %}{% endif %}">Hi, {{ user.full_name|default:user.username|truncatechars:20 }}</a>
       <form class="nav-form" method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-sm" type="submit">Sign out</button></form>
       {% else %}
       <a class="nav-link" href="{% url 'login' %}">Log in</a>
@@ -53,7 +53,7 @@
           <h1>Where can I sit?</h1>
           <p class="sub">A camera watches the classroom and finds every free seat, live.</p>
           <div class="ctas">
-            <a class="btn btn-lg" id="open-map" href="{% url 'live' %}">Open live seat map</a>
+            <a class="btn btn-lg" id="open-map" href="{% url 'map' %}">Open live seat map</a>
             {% if not user.is_authenticated %}<a class="btn btn-lg btn-outline" href="{% url 'login' %}">Log in to book</a>{% endif %}
           </div>
           <a class="scroll-cue" href="#" data-goto="floors">Scroll &darr;</a>
@@ -138,7 +138,7 @@
     <div class="foot-in">
       <span class="foot-brand"><img src="{% static 'icons/logo-footer.svg' %}" width="36" height="36" alt="" />SeatSense · Herald College</span>
       <nav class="foot-links" aria-label="Footer">
-        <a id="foot-live" href="{% url 'live' %}">Live map</a>
+        <a id="foot-live" href="{% url 'map' %}">Live map</a>
         {% if not user.is_authenticated %}
         <a href="{% url 'login' %}">Log in</a>
         <a href="{% url 'register' %}">Sign up</a>
@@ -148,7 +148,7 @@
     </div>
   </footer>
 
-  <noscript><p class="nojs">This page needs JavaScript. <a href="{% url 'live' %}">Open the live seat map</a>.</p></noscript>
+  <noscript><p class="nojs">This page needs JavaScript. <a href="{% url 'map' %}">Open the live seat map</a>.</p></noscript>
   <script type="module" src="{% static 'js/intro.js' %}"></script>
 </body>
 </html>

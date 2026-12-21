@@ -1,0 +1,110 @@
+{% extends "web/base_student.html" %}
+{% load static %}
+{# Student "Seat map" (Figma "Seat Map 3D" / "Seat Map 2D") at /map/. ONE page with BOTH views: the 3D / 2D buttons swap #}
+{# them without a reload (static/js/seatmap.js; 3D = map3d.js, loaded the first time it is shown; 2D = map2d.js). #}
+{# /map/ = 3D, /map/?view=2d = 2D (old /room/ and /live/ redirect here). Seat states are LIVE from the seat backend; the #}
+{# booking form in the panel and the "Next booking" pill are FRONTEND ONLY (demo) until bookings exist. #}
+{% block title %}Seat map · SeatSense{% endblock %}
+{% block main_class %} wide{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{% static 'css/seatmap.css' %}" />
+  <script type="importmap">
+  {"imports": {
+    "three": "{% static 'vendor/three/three.module.min.js' %}",
+    "three/addons/": "{% static 'vendor/three/addons/' %}"
+  }}
+  </script>
+{% endblock %}
+
+{% block content %}
+  <section class="strip" aria-label="Seat counts">
+    <div class="strip-l">
+      <span class="cnt free">Free <b id="n-free">–</b></span>
+      <span class="cnt booked">Booked <b id="n-booked">0</b></span>
+      <span class="cnt occ">Occupied <b id="n-occ">–</b></span>
+    </div>
+    <div class="strip-r">
+      <span class="wpill">Next booking: Tomorrow, 10:00 · Seat B3 <a href="{% url 'bookings' %}">View</a></span>
+      <span class="wpill live" id="live-chip" data-state="wait"><i></i><span id="live-text">Connecting…</span></span>
+    </div>
+  </section>
+
+  <div class="map-main">
+    <section class="card map-card">
+      <div class="controls">
+        <div class="ctl-left">
+          <div class="seg" role="tablist" aria-label="Floor">
+            <button type="button" class="on" aria-selected="true">Ground floor</button>
+            <button type="button" disabled title="No camera room on this floor yet">First floor</button>
+            <button type="button" disabled title="No camera room on this floor yet">Second floor</button>
+          </div>
+          <label class="select"><span class="sr-only">Room</span>
+            <select id="room-select"><option id="room-name">Classroom</option></select>
+            <span class="ico" style="--icon:url({% static 'icons/shell/chevron-down.svg' %})"></span>
+          </label>
+        </div>
+        <div class="seg view" role="group" aria-label="View">
+          <button type="button" data-view="3d"{% if view == "3d" %} class="on"{% endif %}><span class="ico" style="--icon:url({% static 'icons/cube.svg' %})"></span>3D</button>
+          <button type="button" data-view="2d"{% if view == "2d" %} class="on"{% endif %}><span class="ico" style="--icon:url({% static 'icons/shell/grid.svg' %})"></span>2D</button>
+        </div>
+      </div>
+
+      <p class="notice" id="notice" hidden></p>
+
+      <div class="canvas" id="view-3d"{% if view != "3d" %} hidden{% endif %}>
+        <div id="viewer" data-model="{% static 'models/classroom.glb' %}"></div>
+        <p class="hint">Drag to look around · Scroll to zoom · Click a seat</p>
+        <div class="cam-ctl" aria-label="View controls">
+          <button type="button" id="c-left" title="Turn left"><span class="ico" style="--icon:url({% static 'icons/shell/rotate-left.svg' %})"></span></button>
+          <button type="button" id="c-right" title="Turn right"><span class="ico" style="--icon:url({% static 'icons/shell/rotate-right.svg' %})"></span></button>
+          <button type="button" id="c-in" title="Zoom in"><span class="ico" style="--icon:url({% static 'icons/shell/plus.svg' %})"></span></button>
+          <button type="button" id="c-out" title="Zoom out"><span class="ico" style="--icon:url({% static 'icons/shell/minus.svg' %})"></span></button>
+          <button type="button" id="c-fit" title="Reset view"><span class="ico" style="--icon:url({% static 'icons/shell/fit.svg' %})"></span></button>
+        </div>
+      </div>
+      <div class="canvas" id="view-2d"{% if view != "2d" %} hidden{% endif %}>
+        <div class="room-map" id="room-map">
+          <div class="edge">Back of the room</div>
+          <div class="columns" id="columns"></div>
+          <div class="edge front">Front · camera side</div>
+        </div>
+      </div>
+
+      <div class="map-foot">
+        <div class="legend">
+          <span class="tag free">Free</span><span class="tag booked">Booked</span><span class="tag occ">Occupied</span><span class="tag unk">Unknown</span>
+        </div>
+        <span class="chip" id="cam-chip" data-state="wait"><i></i><span id="cam-text">Camera feed …</span></span>
+      </div>
+    </section>
+
+    <aside class="card panel" aria-label="Seat details">
+      <div class="p-empty" id="p-empty">
+        <span class="ico" style="--icon:url({% static 'icons/cube.svg' %})"></span>
+        <h2>Pick a seat</h2>
+        <p>Click a seat in the room to see it here and book it.</p>
+      </div>
+      <div class="p-body" id="p-body" hidden>
+        <div class="p-head"><h2 id="p-seat">Seat</h2><span class="tag" id="p-state">Free</span></div>
+        <dl class="attrs">
+          <div><dt>Room</dt><dd id="p-room">–</dd></div>
+          <div><dt>Floor</dt><dd>Ground floor</dd></div>
+          <div><dt>Location</dt><dd id="p-loc">–</dd></div>
+          <div><dt>Power socket</dt><dd>Yes</dd></div>
+        </dl>
+        <label class="field"><span>Date</span><input type="date" id="p-date" /></label>
+        <div class="field"><span>Start time</span><div class="opts" id="p-times"></div></div>
+        <div class="field"><span>Duration</span><div class="opts three" id="p-dur"></div></div>
+      </div>
+      <div class="p-foot">
+        <p class="p-msg" id="p-msg" hidden></p>
+        <button class="btn-book" type="button" id="p-book" disabled>Book this seat</button>
+        <p class="p-note">Your seat is held for 15 minutes after your booking starts.</p>
+      </div>
+    </aside>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script type="module" src="{% static 'js/seatmap.js' %}"></script>
+{% endblock %}

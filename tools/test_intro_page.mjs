@@ -53,7 +53,7 @@ await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, dev
 await open(BASE + '?backend=https://example.test');
 await sleep(5000);   // first load of a fresh Chrome: three.js + the model are fetched cold
 check('start stage = hero', (await stage()) === 'hero');
-const want = '/live/?backend=https%3A%2F%2Fexample.test';
+const want = '/map/?backend=https%3A%2F%2Fexample.test';
 for (const lid of ['skip', 'open-map', 'open-room', 'foot-live']) {
   check(`${lid} keeps ?backend=`, (await ev(`document.getElementById("${lid}").getAttribute("href")`)) === want);
 }
@@ -79,9 +79,9 @@ await shot('t_room');
 // 4. Clicking the lit room opens the live map.
 const [rx, ry] = await cardCentre();
 await click(rx, ry); await sleep(2500);
-check('click lit room -> /live/', (await url()).includes('/live/?backend='), await url());
-check('live page has the seat map', (await ev('!!document.getElementById("columns")')) === true);
-check('live page has back link', (await ev('document.querySelector(".back-link")?.getAttribute("href")')) === '/');
+check('click lit room -> /map/', (await url()).includes('/map/?backend='), await url());
+check('map page has both views', (await ev('!!document.getElementById("view-3d") && !!document.getElementById("columns")')) === true);
+check('live page logo links home', (await ev('document.querySelector(".s-top .brand")?.getAttribute("href")')) === '/');
 
 // 5. Scrolling (mouse wheel) to the end does not leave the page: How it works + footer.
 await open(BASE);
@@ -99,11 +99,11 @@ const [tx, ty] = await cardCentre();
 check('thumbnail is small', (await ev('document.querySelector(".slot-thumb").getBoundingClientRect().width')) < 200);
 check('no dark card / oval left', (await ev('!document.querySelector(".card, .oval, #stage3d")')) === true);
 await click(tx, ty); await sleep(2500);
-check('click thumbnail -> /live/', (await url()).endsWith('/live/'), await url());
+check('click thumbnail -> /map/', (await url()).endsWith('/map/'), await url());
 await open(BASE);
 await toP(0.95); await sleep(2500);
 await ev('document.getElementById("open-room").click()'); await sleep(2000);
-check('"Open the room" button -> /live/', (await url()).endsWith('/live/'));
+check('"Open the room" button -> /map/', (await url()).endsWith('/map/'));
 
 // 7. Back from the live map returns to the landing page and stays there.
 await ev('history.back()'); await sleep(3500);

@@ -47,18 +47,25 @@ class SiteTests(TestCase):
             self.assertEqual(r.status_code, 200, url)
             self.assertContains(r, text)
 
-    def test_live_map_needs_login(self):
-        r = self.client.get("/live/")
-        self.assertRedirects(r, "/login/?next=/live/", fetch_redirect_response=False)
+    def test_seat_map_needs_login(self):
+        r = self.client.get("/map/")
+        self.assertRedirects(r, "/login/?next=/map/", fetch_redirect_response=False)
         self.make_verified()
         self.sign_in()
-        self.assertContains(self.client.get("/live/"), "Building view")
+        page = self.client.get("/map/")
+        self.assertContains(page, 'id="view-3d"')          # one page holds both views
+        self.assertContains(page, 'id="view-2d"')
+
+    def test_old_map_addresses_redirect(self):
+        self.assertRedirects(self.client.get("/live/"), "/map/?view=2d", fetch_redirect_response=False)
+        self.assertRedirects(self.client.get("/room/"), "/map/", fetch_redirect_response=False)
+        self.assertRedirects(self.client.get("/live/?backend=x"), "/map/?backend=x&view=2d", fetch_redirect_response=False)
 
     def test_every_static_file_the_pages_use_exists(self):
         self.make_verified()
         self.sign_in()
         urls = set()
-        for page in ["/", "/live/", "/login/", "/register/", "/admin-login/"]:
+        for page in ["/", "/map/", "/bookings/", "/login/", "/register/", "/admin-login/"]:
             urls |= set(re.findall(r'(?:src|href|data-model)="(/static/[^"]+)"', self.client.get(page).content.decode()))
             urls |= set(re.findall(r'"(?:three|three/addons/)": "(/static/[^"]+)"', self.client.get(page).content.decode()))
         self.assertGreater(len(urls), 15)
@@ -132,7 +139,7 @@ class SiteTests(TestCase):
         self.assertContains(r, "Email verified. You can sign in now.")
         self.assertContains(r, f'value="{EMAIL}"')            # prefilled
         r = self.sign_in(email="  SUJAL.test@heraldcollege.edu.np")
-        self.assertRedirects(r, "/live/", fetch_redirect_response=False)
+        self.assertRedirects(r, "/map/", fetch_redirect_response=False)
         self.assertIn("_auth_user_id", self.client.session)
         self.assertContains(self.client.get("/"), "Hi, Sujal Adhikari")
 
@@ -168,7 +175,7 @@ class SiteTests(TestCase):
         self.assertRedirects(r, "/live/?x=1", fetch_redirect_response=False)
         self.client.post("/logout/")
         r = self.sign_in(next="https://evil.example/")
-        self.assertRedirects(r, "/live/", fetch_redirect_response=False)
+        self.assertRedirects(r, "/map/", fetch_redirect_response=False)
 
     def test_logout_is_post_only(self):
         self.make_verified()
@@ -198,7 +205,7 @@ class SiteTests(TestCase):
         self.assertContains(r, "field bad", count=2)            # both fields red (Figma)
         r = self.client.post("/admin-login/", {"username": "ADMIN.herald", "password": "Admin#Pass2026"})
         self.assertRedirects(r, "/console/")
-        self.assertContains(self.client.get("/console/"), "Signed in as")
+        self.assertContains(self.client.get("/console/"), "Live room view")   # the admin dashboard
         self.assertRedirects(self.client.get("/login/"), "/console/", fetch_redirect_response=False)
 
     def test_student_is_not_an_admin(self):
@@ -224,7 +231,7 @@ class SiteTests(TestCase):
         self.assertContains(done, "Password updated")
         self.assertContains(done, "Continue to sign in")
         self.assertContains(self.client.get(path), "invalid or has expired")        # works once
-        self.assertRedirects(self.sign_in(password="NewStudy#2027"), "/live/", fetch_redirect_response=False)
+        self.assertRedirects(self.sign_in(password="NewStudy#2027"), "/map/", fetch_redirect_response=False)
         self.client.post("/logout/")
         self.assertContains(self.sign_in(), "Incorrect email or password.")
 

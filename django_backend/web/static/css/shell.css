@@ -1,0 +1,150 @@
+/* App shell: student top bar (base_student.html) and admin sidebar + top bar (base_admin.html).
+   Sizes and colours from the Figma file "SeatSense" (Admin Dashboard, My Bookings). */
+:root {
+  --teal: #0891b2;
+  --teal-ink: #0e7490;
+  --teal-soft: #cffafe;
+  --teal-tint: #ecfeff;
+  --ink: #27272a;
+  --muted: #71717a;
+  --line: #e4e4e7;
+  --paper: #f8fafa;
+  --green: #22c55e;
+  --free: #3b8f80;   /* "free seat" colour: the chairs' teal-green, used for free seats everywhere */
+  --red: #ef4444;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: var(--font); color: var(--ink); background: var(--paper); -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+
+/* icons are masks, so they take the colour of the text around them */
+.ico {
+  display: inline-block; flex: none; background-color: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
+}
+
+/* ---------- shared pieces ---------- */
+.brand { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 700; letter-spacing: -0.5px; line-height: 28px; }
+.brand img { width: 36px; height: 36px; display: block; }
+.brand b { color: var(--teal); font-weight: 700; }
+.avatar {
+  width: 36px; height: 36px; border-radius: 50%; background: var(--teal-soft); color: var(--teal-ink);
+  display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; flex: none;
+}
+.bell {
+  position: relative; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center;
+  justify-content: center; color: var(--ink);
+}
+.bell:hover { background: var(--paper); }
+.bell .ico { width: 22px; height: 22px; }
+.bell .dot { position: absolute; top: 8px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px #fff; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- student: top bar ---------- */
+.s-top {
+  position: sticky; top: 0; z-index: 20; height: 64px; background: #fff; border-bottom: 1px solid var(--line);
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 32px;
+}
+.s-nav { display: flex; gap: 32px; height: 100%; }
+.s-nav a {
+  white-space: nowrap; display: flex; align-items: center; height: 100%; padding-top: 2px; font-size: 15px; font-weight: 500;
+  line-height: 22px; color: var(--muted); border-bottom: 2px solid transparent;
+}
+.s-nav a:hover { color: var(--ink); }
+.s-nav a.active { color: var(--teal); border-bottom-color: var(--teal); }
+.s-right { display: flex; align-items: center; justify-content: flex-end; gap: 16px; }
+.s-menu { position: relative; }
+.s-user {
+  display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 4px; border: 0; background: none; border-radius: 999px; color: var(--muted);
+}
+.s-user:hover { background: var(--paper); }
+.s-user .ico { width: 18px; height: 18px; }
+.s-drop {
+  position: absolute; right: 0; top: calc(100% + 8px); min-width: 200px; background: #fff; border: 1px solid var(--line);
+  border-radius: 12px; box-shadow: 0 8px 24px rgba(39, 39, 42, 0.12); padding: 6px; display: none;
+}
+.s-drop.open { display: block; }
+.s-drop .who { padding: 8px 12px 10px; border-bottom: 1px solid var(--line); margin-bottom: 6px; font-size: 14px; }
+.s-drop .who small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; word-break: break-all; }
+.s-drop a, .s-drop button {
+  display: block; width: 100%; text-align: left; padding: 8px 12px; border: 0; background: none; border-radius: 8px;
+  font-size: 14px; font-weight: 500;
+}
+.s-drop a:hover, .s-drop button:hover { background: var(--paper); }
+.s-drop .out { color: var(--teal-ink); font-weight: 600; }
+.s-main { max-width: 1040px; margin: 0 auto; padding: 40px 0 64px; }
+
+/* ---------- admin: sidebar + top bar ---------- */
+.a-side {
+  position: fixed; inset: 0 auto 0 0; width: 240px; background: #fff; border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; justify-content: space-between; z-index: 30;
+}
+.a-logo { display: flex; align-items: center; gap: 10px; padding: 20px 20px 0; }
+.a-logo .brand { gap: 10px; }
+.pill {
+  background: var(--teal-soft); color: var(--teal-ink); font-size: 12px; font-weight: 500; line-height: 16px;
+  padding: 2px 8px; border-radius: 999px;
+}
+.a-nav { display: flex; flex-direction: column; gap: 4px; margin-top: 24px; }
+.a-nav a {
+  display: flex; align-items: center; gap: 12px; padding: 12px 20px 12px 23px; border-left: 3px solid transparent;
+  font-size: 15px; font-weight: 500; line-height: 22px; color: var(--muted);
+}
+.a-nav a:hover { background: var(--paper); color: var(--ink); }
+.a-nav a.active { background: var(--teal-tint); border-left-color: var(--teal); color: var(--teal); }
+.a-nav .ico { width: 20px; height: 20px; }
+.a-user {
+  display: flex; align-items: center; justify-content: space-between; padding: 17px 16px 16px; border-top: 1px solid var(--line);
+}
+.a-user .who { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; line-height: 20px; }
+.a-user form { margin: 0; }
+.a-user button { white-space: nowrap; border: 0; background: none; padding: 0; font-size: 14px; font-weight: 600; color: var(--teal-ink); }
+.a-user button:hover { text-decoration: underline; }
+.a-work { margin-left: 240px; min-height: 100vh; }
+.a-top {
+  position: sticky; top: 0; z-index: 20; height: 64px; background: #fff; border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 24px; padding: 0 32px;
+}
+.a-top h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; line-height: 28px; white-space: nowrap; }
+.a-search { position: relative; flex: 1; max-width: 360px; margin: 0 auto; }
+.a-search .ico { position: absolute; left: 14px; top: 50%; width: 18px; height: 18px; margin-top: -9px; color: var(--muted); }
+.a-search input {
+  width: 100%; height: 40px; padding: 0 12px 0 40px; background: var(--paper); border: 1px solid var(--line);
+  border-radius: 12px; font: 400 14px var(--font); color: var(--ink);
+}
+.a-search input::placeholder { color: var(--muted); }
+.a-search input:focus { outline: 2px solid var(--teal); outline-offset: -1px; background: #fff; }
+.a-right { display: flex; align-items: center; gap: 16px; }
+.live-pill {
+  display: flex; align-items: center; gap: 8px; padding: 7px 15px; background: var(--paper); border: 1px solid var(--line);
+  border-radius: 999px; font-size: 14px; font-weight: 600; line-height: 20px;
+}
+.live-pill i { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.live-pill[data-state="live"] i { background: var(--green); }
+.live-pill[data-state="down"] i { background: var(--red); }
+.a-main { padding: 32px; }
+
+@media (max-width: 640px) {
+  /* phones: logo only (no "SeatSense" word), tighter links, no chevron, so the bar fits 360 px */
+  .s-top .brand span, .s-user .ico { display: none; }
+  .s-nav { gap: 16px; }
+  .s-nav a { font-size: 14px; }
+  .s-user { padding: 2px; }
+  .bell { width: 36px; }
+}
+@media (max-width: 860px) {
+  .s-top { padding: 0 16px; grid-template-columns: auto 1fr auto; }
+  .s-nav { gap: 20px; justify-content: center; }
+  .s-main { padding: 24px 16px 48px; }
+  .s-right { gap: 4px; }
+  .a-side { width: 72px; }
+  .a-side .brand span, .a-side .pill, .a-nav a span, .a-user .who span { display: none; }
+  .a-nav a { justify-content: center; padding: 12px 0; }
+  .a-user { flex-direction: column; gap: 10px; padding: 12px 4px; }
+  .a-work { margin-left: 72px; }
+  .a-search { display: none; }
+  .a-main { padding: 20px 16px; }
+}

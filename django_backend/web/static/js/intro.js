@@ -21,7 +21,7 @@
 //   0.5  - 0.62  the camera floor (ground floor) is picked: the floors above lift + fade
 //   0.62 - 0.80  the camera room lights up, the camera moves above it (outside view)
 //   0.80 - 0.86  the room stays lit, then the page goes straight on to "How it works"
-// "Open the room" goes to NEXT_PAGE. Today that is the live 2D seat map (/live/);
+// "Open the room" goes to NEXT_PAGE. Today that is the seat map (/map/);
 // later it will be the inside 3D view of the room with live seat colours (+ login first).
 // Log in / Sign up links and the signed-in header are plain Django template code (index.html).
 //
@@ -34,7 +34,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const FLOORS = 3;          // ground, 1st, 2nd (the roof band is one more piece on top)
 const REAL_FLOOR = 0;      // the camera is on the ground floor
 const REAL_ROOM = 'G-R2';  // which room has the camera: ground floor, front row (courtyard side), the middle one
-const NEXT_PAGE = document.body.dataset.next || '/live/';
+const NEXT_PAGE = document.body.dataset.next || '/map/';
 const H = 3.6;             // floor-to-floor height (m)
 const SLAB = 0.3;          // slab thickness
 const GAP = 6.0;           // extra space between pieces when pulled apart

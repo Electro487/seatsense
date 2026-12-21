@@ -1,0 +1,50 @@
+/* Admin dashboard content (templates/web/console.html). Sizes and colours from the Figma "Admin Dashboard" frame. */
+.card {
+  background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05); padding: 25px;
+}
+.a-main { display: flex; flex-direction: column; gap: 24px; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+.metric { padding: 21px; display: flex; flex-direction: column; gap: 8px; }
+.metric .label { font-size: 14px; font-weight: 500; line-height: 20px; color: var(--muted); }
+.metric .value { font-size: 32px; font-weight: 700; letter-spacing: -0.5px; line-height: 40px; }
+.metric .value.sm { font-size: 24px; letter-spacing: -0.25px; line-height: 32px; }
+.metric .note { font-size: 14px; line-height: 20px; color: var(--muted); }
+.metric.first { gap: 18px; }
+.metric.cam { gap: 12px; }
+.bar { height: 8px; border-radius: 999px; background: var(--paper); overflow: hidden; }
+.bar > i { display: block; height: 100%; border-radius: 999px; background: var(--teal); }
+.status { display: flex; align-items: center; gap: 10px; }
+.status i { width: 12px; height: 12px; border-radius: 50%; background: var(--green); }
+.status.down i { background: var(--red); }
+
+.mid { display: grid; grid-template-columns: minmax(0, 62fr) minmax(0, 38fr); gap: 24px; align-items: start; }
+.card h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; line-height: 28px; }
+.card .sub { font-size: 14px; line-height: 20px; color: var(--muted); }
+.room { display: flex; flex-direction: column; gap: 16px; }
+.room-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 5px 13px; background: var(--paper); border: 1px solid var(--line);
+  border-radius: 999px; font-size: 12px; font-weight: 500; line-height: 16px; color: var(--muted);
+}
+.chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+.plan { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 13px; }
+.plan svg { display: block; width: 100%; height: 240px; }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; }
+.tag { padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 500; line-height: 16px; color: #fff; }
+.tag.free { background: var(--free); } .tag.booked { background: #f59e0b; } .tag.occ { background: var(--red); }
+.tag.unk { background: #d4d4d8; color: var(--ink); }
+.act { display: flex; flex-direction: column; gap: 16px; }
+.act ul { list-style: none; margin: 0; padding: 51px 0; }
+.act li { display: flex; align-items: center; gap: 12px; padding: 16px 0; }
+.act li + li { border-top: 1px solid var(--line); }
+.act li i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.act li b { display: block; font-size: 15px; font-weight: 500; line-height: 22px; }
+.act li span { display: block; font-size: 14px; line-height: 20px; color: var(--muted); }
+
+.occ-card { display: flex; flex-direction: column; gap: 16px; }
+.occ-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.peak { font-size: 14px; font-weight: 500; line-height: 20px; color: var(--teal-ink); }
+.chart svg { display: block; width: 100%; height: 170px; }
+
+@media (max-width: 1100px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mid { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .metrics { grid-template-columns: 1fr; } }

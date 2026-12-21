@@ -1,0 +1,54 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}{{ page_title|default:"Admin" }} · SeatSense Admin{% endblock %}</title>
+  <meta name="robots" content="noindex" />
+  <meta name="seat-backend" content="{{ seat_backend }}" />
+  <link rel="icon" href="{% static 'icons/logo.svg' %}" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="{% static 'css/shell.css' %}" />
+  {% block head %}{% endblock %}
+</head>
+{# Base page for every ADMIN page: 240 px sidebar + 64 px top bar. A page extends this, sets `page_title` and #}
+{# `active` (dashboard | seats | camera | bookings | users | analytics) in its view and fills {% block content %}. #}
+<body>
+  <aside class="a-side">
+    <div>
+      <div class="a-logo">
+        <a class="brand" href="{% url 'console' %}"><img src="{% static 'icons/shell/logo.svg' %}" alt="" /><span>Seat<b>Sense</b></span></a>
+        <span class="pill">Admin</span>
+      </div>
+      <nav class="a-nav" aria-label="Admin">
+        <a href="{% url 'console' %}"{% if active == "dashboard" %} class="active" aria-current="page"{% endif %}><span class="ico" style="--icon:url({% static 'icons/shell/nav-dashboard.svg' %})"></span><span>Dashboard</span></a>
+        <a href="#"{% if active == "seats" %} class="active" aria-current="page"{% endif %}><span class="ico" style="--icon:url({% static 'icons/shell/nav-seats.svg' %})"></span><span>Seat management</span></a>
+        <a href="#"{% if active == "camera" %} class="active" aria-current="page"{% endif %}><span class="ico" style="--icon:url({% static 'icons/shell/nav-camera.svg' %})"></span><span>Camera and calibration</span></a>
+        <a href="#"{% if active == "bookings" %} class="active" aria-current="page"{% endif %}><span class="ico" style="--icon:url({% static 'icons/shell/nav-bookings.svg' %})"></span><span>Bookings</span></a>
+        <a href="#"{% if active == "users" %} class="active" aria-current="page"{% endif %}><span class="ico" style="--icon:url({% static 'icons/shell/nav-users.svg' %})"></span><span>Users</span></a>
+        <a href="#"{% if active == "analytics" %} class="active" aria-current="page"{% endif %}><span class="ico" style="--icon:url({% static 'icons/shell/nav-analytics.svg' %})"></span><span>Analytics</span></a>
+      </nav>
+    </div>
+    <div class="a-user">
+      <div class="who"><span class="avatar">{{ initials }}</span><span>{{ user.full_name|default:user.username }}</span></div>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>
+    </div>
+  </aside>
+  <div class="a-work">
+    <header class="a-top">
+      <h1>{{ page_title|default:"Dashboard" }}</h1>
+      <label class="a-search"><span class="sr-only">Search</span><span class="ico" style="--icon:url({% static 'icons/shell/search.svg' %})"></span><input type="search" placeholder="Search seats, bookings, or students..." /></label>
+      <div class="a-right">
+        <div class="live-pill" id="live-pill" data-state="wait"><i></i><span>Live</span></div>
+        <a class="bell" href="#" aria-label="Notifications"><span class="ico" style="--icon:url({% static 'icons/shell/bell.svg' %})"></span><span class="dot"></span></a>
+      </div>
+    </header>
+    <main class="a-main">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

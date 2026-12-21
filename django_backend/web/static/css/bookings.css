@@ -1,0 +1,48 @@
+/* Student "My bookings" (templates/web/bookings.html). Sizes and colours from the Figma "My Bookings" frame. */
+.s-main { display: flex; flex-direction: column; gap: 24px; padding-top: 40px; }
+.b-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; }
+.b-head h1 { margin: 0 0 4px; font-size: 32px; font-weight: 700; letter-spacing: -0.5px; line-height: 40px; }
+.b-head p { margin: 0; font-size: 16px; line-height: 24px; color: var(--muted); }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 12px;
+  border: 1px solid transparent; font-size: 15px; font-weight: 500; line-height: 22px; white-space: nowrap;
+}
+.btn-primary { background: var(--teal); color: #fff; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05); }
+.btn-primary:hover { background: var(--teal-ink); }
+.btn-outline { background: #fff; border-color: var(--line); color: var(--ink); padding: 0 17px; }
+.btn-outline:hover { background: var(--paper); }
+.btn-text { background: none; color: var(--red); padding: 0 16px; }
+.btn-text:hover { background: #fef2f2; }
+.btn .ico { width: 18px; height: 18px; }
+
+.tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); }
+.tabs button {
+  background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 0 0 14px; font-size: 15px;
+  font-weight: 500; line-height: 22px; color: var(--muted);
+}
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected="true"] { color: var(--teal); border-bottom-color: var(--teal); }
+
+.list { display: flex; flex-direction: column; gap: 16px; }
+.list[hidden] { display: none; }
+.bk {
+  display: flex; flex-wrap: wrap; gap: 24px; align-items: center; justify-content: space-between; padding: 25px;
+  background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 4px 20px -4px rgba(39, 39, 42, 0.05);
+}
+.bk.hl { background: var(--teal-tint); border-color: rgba(8, 145, 178, 0.4); box-shadow: 0 4px 20px -4px rgba(8, 145, 178, 0.1); }
+.bk-main { display: flex; align-items: center; gap: 20px; }
+.seat {
+  width: 56px; height: 56px; border-radius: 12px; background: var(--teal-soft); color: var(--teal-ink); display: flex;
+  align-items: center; justify-content: center; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; flex: none;
+}
+.bk.hl .seat { background: var(--teal); color: #fff; }
+.bk-text { display: flex; flex-direction: column; gap: 6px; }
+.bk-title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.bk-title h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.2px; line-height: 28px; }
+.bk-meta { margin: 0; font-size: 16px; line-height: 24px; color: var(--muted); }
+.badge { padding: 2px 12px; border-radius: 999px; font-size: 12px; font-weight: 500; line-height: 16px; color: #fff; }
+.badge.booked { background: #f59e0b; } .badge.in { background: var(--green); }
+.badge.soon { display: inline-flex; align-items: center; gap: 4px; background: var(--teal-soft); color: var(--teal-ink); }
+.badge.soon .ico { width: 14px; height: 14px; }
+.bk-actions { display: flex; align-items: center; gap: 12px; }
+.empty { padding: 48px 0; text-align: center; color: var(--muted); font-size: 15px; }
