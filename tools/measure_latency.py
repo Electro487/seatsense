@@ -62,7 +62,7 @@ def run(ws_base: str, token: str, viewers_n: int, changes_n: int, gap: float, lo
     lat, lost = [], 0
     for k in range(changes_n):
         seat = seats[k % len(seats)]
-        state[seat] = (state[seat] + 1) % 3
+        state[seat] = (state[seat] + 1) % 2
         t_send = time.time()
         ts = int(t_send * 1000) + k                   # unique stamp per change
         pub.send_changes({seat: state[seat]}, ts)
@@ -95,7 +95,7 @@ def outage_test(backend: LocalBackend, viewers, pub, state, layout) -> dict:
     time.sleep(1.0)
     changed = {}
     for seat in (seats[3], seats[17], seats[30]):
-        state[seat] = (state[seat] + 1) % 3
+        state[seat] = (state[seat] + 1) % 2
         changed[seat] = state[seat]
         pub.send_changes({seat: state[seat]}, int(time.time() * 1000))
         time.sleep(0.2)
