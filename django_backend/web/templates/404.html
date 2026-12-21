@@ -1,0 +1,31 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Page not found · SeatSense</title>
+  <link rel="icon" href="{% static 'icons/logo.svg' %}" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="{% static 'css/auth.css' %}" />
+</head>
+<body data-page="404">
+  <div class="nf">
+    <a class="brand" href="/"><img src="{% static 'icons/auth-logo.svg' %}" width="40" height="40" alt="" /><span>Seat<span class="brand-accent">Sense</span></span></a>
+    <main class="nf-main">
+      <div>
+        <div class="nf-seats" aria-hidden="true"><i></i><i></i><i class="q"></i><i></i><i></i></div>
+        <p class="nf-code">404</p>
+        <h1>This seat doesn't exist.</h1>
+        <p>The page you're looking for was moved, deleted, or never existed.</p>
+        <div class="nf-btns">
+          <a class="btn" href="/live/">Go to seat map</a>
+          <a class="btn btn-outline" href="/">Back to home</a>
+        </div>
+      </div>
+    </main>
+    <footer class="nf-foot">SeatSense · Herald College</footer>
+  </div>
+</body>
+</html>

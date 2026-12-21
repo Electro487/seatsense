@@ -1,0 +1,56 @@
+{% extends "web/auth_base.html" %}
+{% load static %}
+{% block title %}Create your account{% endblock %}
+{% block page %}register{% endblock %}
+{% block col_class %}tight{% endblock %}
+{% block hero %}{% include "accounts/_welcome_hero.html" %}{% endblock %}
+
+{% block content %}
+<header class="head">
+  <h2>Create your account</h2>
+  <p>Use your Herald college email to get started.</p>
+</header>
+
+{% if pending_email %}
+<div class="banner banner-ok" role="status">
+  <span class="grow">Account created. Check your college email to verify.</span>
+  <form method="post" action="{% url 'resend_verification' %}">{% csrf_token %}
+    <input type="hidden" name="email" value="{{ pending_email }}" />
+    <button class="banner-link" type="submit">Resend</button>
+  </form>
+</div>
+{% endif %}
+{% include "accounts/_messages.html" %}
+
+<div class="google">
+  <button class="btn" type="button" data-google>
+    <span class="g-badge"><img src="{% static 'icons/google.svg' %}" width="16" height="16" alt="" /></span>
+    Sign up with Google
+  </button>
+  <p class="note">Only @heraldcollege.edu.np accounts are allowed.</p>
+</div>
+
+<div class="divider">or register with email</div>
+
+<form class="form" method="post" novalidate>
+  {% csrf_token %}
+  <div class="row2">
+    {% include "accounts/_field.html" with field=form.full_name label="Full name" autocomplete="name" placeholder="Your full name" %}
+    {% include "accounts/_field.html" with field=form.student_id label="Student ID" autocomplete="off" placeholder="NP03CS4S250001" %}
+  </div>
+  {% include "accounts/_field.html" with field=form.email label="College email" type="email" autocomplete="email" placeholder="you@heraldcollege.edu.np" %}
+  <div class="row2">
+    {% include "accounts/_field.html" with field=form.password label="Password" type="password" autocomplete="new-password" eye=True meter=True %}
+    {% include "accounts/_field.html" with field=form.confirm label="Confirm password" type="password" autocomplete="new-password" eye=True %}
+  </div>
+  <div class="field{% if form.agree.errors %} bad{% endif %}" data-field="agree">
+    <label class="check"><input id="id_agree" name="agree" type="checkbox"{% if form.agree.value %} checked{% endif %} /><span class="box"></span><span>I agree to the <a href="#" data-rules>seat booking rules</a></span></label>
+    {% if form.agree.errors %}<p class="err">{{ form.agree.errors.0 }}</p>{% endif %}
+  </div>
+  <button class="btn" type="submit" data-busy="Creating account…">Create account</button>
+</form>
+
+<div class="foot-row">
+  <span>Already have an account? <a href="{% url 'login' %}">Sign in</a></span>
+</div>
+{% endblock %}

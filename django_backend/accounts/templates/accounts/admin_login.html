@@ -1,0 +1,35 @@
+{% extends "web/auth_base.html" %}
+{% block title %}Admin sign in{% endblock %}
+{% block head %}<meta name="robots" content="noindex" />{% endblock %}
+{% block page %}admin-login{% endblock %}
+{% block brand_extra %}<span class="pill-admin">Admin</span>{% endblock %}
+{% block hero %}
+<h1>Admin console.</h1>
+<p>Manage seats, cameras and bookings.</p>
+{% endblock %}
+{% block aside_extra %}
+<span class="live-pill" id="live-pill" data-kind="off"><i></i><span id="live-text">Herald College · checking room…</span></span>
+{% endblock %}
+
+{% block content %}
+<header class="head">
+  <h2>Admin sign in</h2>
+  <p>Authorised staff only.</p>
+</header>
+
+{% include "accounts/_messages.html" %}
+
+<form class="form" method="post" novalidate>
+  {% csrf_token %}
+  {% include "accounts/_field.html" with field=form.username label="Username" autocomplete="username" autocapitalize="off" %}
+  {% include "accounts/_field.html" with field=form.password label="Password" type="password" autocomplete="current-password" eye=True %}
+  <button class="btn" type="submit" data-busy="Signing in…" style="margin-top:4px">Sign in</button>
+</form>
+
+<div class="foot-row">
+  <a class="back" href="{% url 'login' %}" style="font-weight:500">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    Back to student login
+  </a>
+</div>
+{% endblock %}

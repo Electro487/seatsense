@@ -3,10 +3,6 @@ venv/
 .venv/
 env/
 
-# Node dependencies & build outputs
-frontend/node_modules/
-frontend/dist/
-
 # Python bytecode & cache
 __pycache__/
 *.pyc
@@ -15,6 +11,67 @@ __pycache__/
 # YOLO model weights downloaded dynamically
 *.pt
 
+# Generated reports & documentation PDFs
+*.pdf
+docs/
+
 # OS files
 .DS_Store
 Thumbs.db
+
+# Test outputs: numbers (json/md) are committed, pictures and videos are not
+results/**/*.jpg
+results/**/*.png
+results/**/*.mp4
+results/**/*.avi
+
+# Local secrets (detector token)
+.env
+config/secrets.json
+
+# Local-only settings override (e.g. points the detector at a local backend instead of production)
+config/settings.local.json
+
+# Reference frames are camera pictures (may show people): keep them local
+config/*.ref.jpg
+config/*.bak.json
+
+# Rough, not-yet-trustworthy calibration for a one-off local test video (see PROGRESS.md)
+config/calibration.dji_test.json
+
+# Cached test scenes (cut-outs of the test pictures)
+results/cache/
+
+# Recorded test clips (they show people)
+clips/
+
+# Test photos (personal pictures): the tests read them from disk, they are never committed
+images/
+
+# Demo and viewer output (can be hundreds of MB, shows people; re-make with tools/visualize_clip.py)
+results/demo_*/
+results/viz_*/
+results/tmp_*/
+
+# Reference photos of the college block (used to model the 3D intro; personal pictures, kept local)
+layout/
+
+# Blender work (script, .blend files, previews, backups): local only. The website only needs
+# django_backend/web/static/models/ing_block.glb, which stays tracked.
+blender/
+*.blend1
+
+# Claude Code working notes (local only; they still work from disk)
+CLAUDE.md
+PROGRESS.md
+.claude/
+
+# Django site: secrets, local SQLite try-out database, collected static files, Python cache
+django_backend/.env
+media/
+django_backend/*.sqlite3
+django_backend/staticfiles/
+
+# MediaMTX (downloaded RTMP relay for streaming a DJI camera over Wi-Fi): a local tool,
+# not project code. Re-download with the link in PROGRESS.md.
+mediamtx/

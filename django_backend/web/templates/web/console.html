@@ -1,0 +1,31 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin · SeatSense</title>
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="{% static 'icons/logo.svg' %}" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="{% static 'css/auth.css' %}" />
+</head>
+<!-- Placeholder until the admin pages from Figma (dashboard, seats, cameras, bookings,
+     users, analytics) are built. Only reachable after an admin sign-in. -->
+<body data-page="console">
+  <main class="stub">
+    <div class="stub-card">
+      <a class="brand" href="{% url 'index' %}"><img src="{% static 'icons/auth-logo.svg' %}" width="48" height="48" alt="" /><span>Seat<span class="brand-accent">Sense</span></span><span class="pill-admin">Admin</span></a>
+      <h1>Signed in as {{ user.full_name|default:user.username }}</h1>
+      <p>The admin console (dashboard, seats, cameras, bookings, users, analytics) is the next step.
+         Until then, user accounts can be managed in Django's admin.</p>
+      <div class="stub-actions">
+        <a class="btn" href="{% url 'admin:index' %}" target="_blank" rel="noopener">Open Django admin</a>
+        <a class="btn btn-outline" href="{% url 'live' %}">Live seat map</a>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-outline" type="submit">Sign out</button></form>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
